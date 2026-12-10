@@ -27,15 +27,15 @@
     "frontend": "100% - All e2e tests passed"
   },
   "test_credentials": {
-    "admin": {"email": "admin@demo.it", "password": "demo123"},
-    "user": {"email": "mario@demo.it", "password": "demo123"}
+    "admin": {"email": "admin@demo.it", "password": "<impostata-via-DEMO_PASSWORD>"},
+    "user": {"email": "mario@demo.it", "password": "<impostata-via-DEMO_PASSWORD>"}
   },
   "seed_data_creation": "Backend has pre-seeded Italian holidays for 2026 and 5 demo users",
   "retest_needed": false,
   "should_main_agent_self_test": true,
   "context_for_next_testing_agent": "All requested features verified and working. Dark mode has good contrast (#F1F5F9 text on #030712 background). Analytics Dashboard shows KPI cards, monthly trends, distribution by type, and employee usage. Bacheca Annunci has CRUD modal. Chiusure Aziendali displays all 12 Italian national holidays for 2026.",
   "passed_tests": [
-    "Login with admin@demo.it/demo123 - Session persists",
+    "Login with admin@demo.it/<impostata-via-DEMO_PASSWORD> - Session persists",
     "Theme toggle (light/dark) - CSS variables properly defined",
     "Dark mode contrast - Foreground #F1F5F9 on Background #030712 (good contrast)",
     "Analytics Dashboard - Header 'Analytics Dashboard' with subtitle",
