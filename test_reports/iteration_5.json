@@ -23,8 +23,8 @@
     "frontend": "100% - All e2e tests passed"
   },
   "test_credentials": {
-    "admin": {"email": "admin@demo.it", "password": "demo123"},
-    "user": {"email": "mario@demo.it", "password": "demo123"}
+    "admin": {"email": "admin@demo.it", "password": "<impostata-via-DEMO_PASSWORD>"},
+    "user": {"email": "mario@demo.it", "password": "<impostata-via-DEMO_PASSWORD>"}
   },
   "seed_data_creation": "Backend has pre-seeded 12 Italian national holidays for 2026 and 5 demo users",
   "retest_needed": false,
