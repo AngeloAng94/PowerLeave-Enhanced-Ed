@@ -8,6 +8,7 @@ from pymongo.errors import DuplicateKeyError
 
 from database import db, init_leave_balances
 from auth import get_password_hash
+from italian_holidays import italian_holidays
 
 logger = logging.getLogger("powerleave")
 
@@ -53,23 +54,35 @@ async def seed_default_data():
         ]
         await db.leave_types.insert_many(default_types)
 
-    existing_closures = await db.company_closures.count_documents({})
-    if existing_closures == 0 and await _acquire_seed_lock("default_closures"):
-        holidays = [
-            {"id": str(uuid.uuid4()), "org_id": None, "start_date": "2026-01-01", "end_date": "2026-01-01", "reason": "Capodanno", "type": "holiday"},
-            {"id": str(uuid.uuid4()), "org_id": None, "start_date": "2026-01-06", "end_date": "2026-01-06", "reason": "Epifania", "type": "holiday"},
-            {"id": str(uuid.uuid4()), "org_id": None, "start_date": "2026-04-05", "end_date": "2026-04-05", "reason": "Pasqua", "type": "holiday"},
-            {"id": str(uuid.uuid4()), "org_id": None, "start_date": "2026-04-06", "end_date": "2026-04-06", "reason": "Lunedì dell'Angelo", "type": "holiday"},
-            {"id": str(uuid.uuid4()), "org_id": None, "start_date": "2026-04-25", "end_date": "2026-04-25", "reason": "Festa della Liberazione", "type": "holiday"},
-            {"id": str(uuid.uuid4()), "org_id": None, "start_date": "2026-05-01", "end_date": "2026-05-01", "reason": "Festa dei Lavoratori", "type": "holiday"},
-            {"id": str(uuid.uuid4()), "org_id": None, "start_date": "2026-06-02", "end_date": "2026-06-02", "reason": "Festa della Repubblica", "type": "holiday"},
-            {"id": str(uuid.uuid4()), "org_id": None, "start_date": "2026-08-15", "end_date": "2026-08-15", "reason": "Ferragosto", "type": "holiday"},
-            {"id": str(uuid.uuid4()), "org_id": None, "start_date": "2026-11-01", "end_date": "2026-11-01", "reason": "Ognissanti", "type": "holiday"},
-            {"id": str(uuid.uuid4()), "org_id": None, "start_date": "2026-12-08", "end_date": "2026-12-08", "reason": "Immacolata Concezione", "type": "holiday"},
-            {"id": str(uuid.uuid4()), "org_id": None, "start_date": "2026-12-25", "end_date": "2026-12-25", "reason": "Natale", "type": "holiday"},
-            {"id": str(uuid.uuid4()), "org_id": None, "start_date": "2026-12-26", "end_date": "2026-12-26", "reason": "Santo Stefano", "type": "holiday"},
-        ]
-        await db.company_closures.insert_many(holidays)
+    # Festivita' nazionali: anno corrente e successivo, calcolate (non piu'
+    # scritte a mano per un solo anno). Idempotente per anno: se l'anno ha
+    # gia' festivita' globali non si tocca nulla; il lock evita doppioni
+    # quando piu' worker partono insieme.
+    current_year = datetime.now(timezone.utc).year
+    for year in (current_year, current_year + 1):
+        await seed_holidays_for_year(year)
+
+
+async def seed_holidays_for_year(year):
+    """Inserisce le 12 festivita' italiane di `year` se non ci sono gia'.
+
+    Ritorna il numero di festivita' inserite (0 se gia' presenti).
+    """
+    existing = await db.company_closures.count_documents({
+        "org_id": None,
+        "type": "holiday",
+        "start_date": {"$gte": f"{year}-01-01", "$lte": f"{year}-12-31"},
+    })
+    if existing > 0 or not await _acquire_seed_lock(f"holidays_{year}"):
+        return 0
+    holidays = [
+        {"id": str(uuid.uuid4()), "org_id": None,
+         "start_date": d.isoformat(), "end_date": d.isoformat(),
+         "reason": name, "type": "holiday"}
+        for d, name in italian_holidays(year)
+    ]
+    await db.company_closures.insert_many(holidays)
+    return len(holidays)
 
 
 async def seed_demo_users():

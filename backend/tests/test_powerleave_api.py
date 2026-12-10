@@ -615,3 +615,25 @@ class TestChangePassword:
         
         # Cleanup
         requests.delete(f"{BASE_URL}/api/team/{user_id}", headers=admin_headers)
+
+
+class TestHolidays:
+    """Festivita' calcolate dal seed per anno corrente e successivo."""
+
+    @staticmethod
+    def _global_holidays(admin_headers, year):
+        found = {}
+        for month in range(1, 13):
+            resp = requests.get(f"{BASE_URL}/api/calendar/closures",
+                                params={"year": year, "month": month}, headers=admin_headers)
+            assert resp.status_code == 200
+            for c in resp.json():
+                if c.get("org_id") is None and c.get("type") == "holiday" and c["start_date"].startswith(f"{year}-"):
+                    found[c["id"]] = c["start_date"]
+        return list(found.values())
+
+    def test_current_and_next_year_have_12_holidays(self, admin_headers):
+        for year in (TODAY.year, TODAY.year + 1):
+            dates = self._global_holidays(admin_headers, year)
+            assert len(dates) == 12, f"{year}: {len(dates)} festivita'"
+            assert len(set(dates)) == 12, f"{year}: date duplicate"

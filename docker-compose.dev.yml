@@ -20,7 +20,7 @@ services:
       - /app/venv
 
   frontend:
-    image: node:18-alpine
+    image: node:24-alpine
     build: !reset null
     working_dir: /app
     command: ["sh", "-c", "yarn install --frozen-lockfile && yarn start"]

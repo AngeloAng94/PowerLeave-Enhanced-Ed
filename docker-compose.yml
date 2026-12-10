@@ -32,6 +32,9 @@ services:
       - 'SECRET_KEY=${SECRET_KEY:?Imposta SECRET_KEY nel file .env (generala con: python -c "import secrets; print(secrets.token_urlsafe(48))")}'
       - DEMO_PASSWORD=${DEMO_PASSWORD:-}
       - SEED_DEMO_USERS=${SEED_DEMO_USERS:-true}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000}
+      - REDIS_URL=${REDIS_URL:-}
+      - RATE_LIMIT_PROXY_HOPS=${RATE_LIMIT_PROXY_HOPS:-0}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - EMERGENT_LLM_KEY=${EMERGENT_LLM_KEY:-}
       - SENDGRID_API_KEY=${SENDGRID_API_KEY:-}

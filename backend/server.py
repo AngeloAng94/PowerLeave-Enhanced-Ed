@@ -11,10 +11,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
+from config import CORS_ORIGINS
 from database import create_indexes
 from seed import seed_default_data, seed_demo_users
 
-from routes.auth import router as auth_router, limiter
+from rate_limit import limiter
+from routes.auth import router as auth_router
 from routes.leave import router as leave_router
 from routes.stats import router as stats_router
 from routes.calendar import router as calendar_router
@@ -47,10 +49,7 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 # CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "https://company-leave-app.preview.emergentagent.com"
-    ],
+    allow_origins=CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],

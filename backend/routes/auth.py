@@ -3,8 +3,6 @@ import httpx
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Depends, Response, Request
-from slowapi import Limiter
-from slowapi.util import get_remote_address
 
 from database import db, init_leave_balances
 from auth import (
@@ -13,9 +11,9 @@ from auth import (
 )
 from models import UserCreate, UserLogin, AuthResponse, LogoutResponse, ChangePasswordRequest, SuccessResponse
 from config import SECRET_KEY
+from rate_limit import limiter
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
-limiter = Limiter(key_func=get_remote_address)
 
 
 @router.post("/register", response_model=AuthResponse)

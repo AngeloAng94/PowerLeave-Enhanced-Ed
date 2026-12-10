@@ -54,8 +54,7 @@ PowerLeave è un sistema completo per la gestione delle ferie, permessi e assenz
 ✅ **GitHub Actions: Backend + Frontend PASSING**
 
 La pipeline CI verifica:
-- Lint Python (ruff)
-- Test suite backend (pytest, 36+ test)
+- Test suite backend (pytest, 45 test)
 - Build frontend (React)
 - Lockfile integrity (yarn.lock)
 
@@ -79,7 +78,7 @@ powerleave/
 │   │   ├── team.py
 │   │   ├── ai.py          # AI endpoints
 │   │   └── ...
-│   ├── tests/             # Test suite (36+ test)
+│   ├── tests/             # Test suite (45 test)
 │   ├── requirements.txt
 │   └── Dockerfile
 ├── frontend/
@@ -95,7 +94,9 @@ powerleave/
 │   ├── package.json
 │   ├── yarn.lock          # ✅ Committato
 │   └── Dockerfile
-├── docker-compose.yml
+├── docker-compose.yml     # stack locale "come in produzione"
+├── docker-compose.dev.yml # override sviluppo (hot reload)
+├── render.yaml            # Blueprint per il deploy su Render
 ├── .env.example
 ├── .github/workflows/ci.yml
 └── README.md
@@ -189,6 +190,47 @@ Apri http://localhost:3000 e accedi con un utente demo (vedi sotto).
 
 ---
 
+## Configurazione di sicurezza
+
+### CORS (`CORS_ORIGINS`)
+
+Il backend accetta chiamate con cookie di sessione solo dalle origini in
+`CORS_ORIGINS`: lista separata da virgole, senza slash finale, mai `*`.
+
+| Ambiente | Valore |
+|----------|--------|
+| Locale (default) | `http://localhost:3000` |
+| Produzione | l'URL pubblico del frontend, es. `https://<tuo-frontend>.onrender.com` |
+| Piu' origini | `https://app.esempio.it,https://staging.esempio.it` |
+
+Nessun URL di produzione e' scritto nel codice.
+
+### Rate limit sul login
+
+Login e registrazione sono limitati a **10 tentativi al minuto per IP**.
+
+- **Senza `REDIS_URL` (default):** i contatori sono in memoria e **separati
+  per ogni worker** Gunicorn. Con 4 worker il limite reale arriva a ~40
+  tentativi al minuto per IP, con 2 worker a ~20. Va bene per partire, ma
+  non e' un limite esatto.
+- **Con `REDIS_URL`** (es. `redis://host:6379/0`): contatori condivisi tra
+  worker e istanze, il limite e' esattamente 10/minuto. Se Redis non
+  risponde l'app non si blocca: torna temporaneamente ai contatori in
+  memoria. Redis e' facoltativo, non serve per avviare l'app.
+- **Dietro un reverse proxy** (Render, Railway, nginx...) tutte le richieste
+  arrivano dall'IP del proxy. Imposta `RATE_LIMIT_PROXY_HOPS` al numero di
+  proxy fidati (su Render: `1`): il backend usa allora l'indirizzo che il
+  proxy aggiunge in coda a `X-Forwarded-For`, che il client non puo'
+  falsificare. In locale e con Docker Compose lascia `0`.
+
+### Worker e porta del backend (Docker)
+
+`WEB_CONCURRENCY` imposta il numero di worker Gunicorn (default 4; su
+istanze da 512 MB usa 1-2). `PORT` imposta la porta (default 8001; Render
+la imposta da solo).
+
+---
+
 ## Configurazione AI (Opzionale)
 
 PowerLeave include funzionalità AI opzionali powered by GPT-4o-mini:
@@ -208,9 +250,13 @@ PowerLeave include funzionalità AI opzionali powered by GPT-4o-mini:
 
 **Su ambienti esterni (AWS, Azure, Railway, Render, ecc.):**
 ```bash
-# backend/.env
-OPENAI_API_KEY=sk-your-openai-api-key
+# backend/.env oppure variabili d'ambiente del servizio
+OPENAI_API_KEY=<la tua chiave OpenAI>
 ```
+
+> Fuori da Emergent usa `OPENAI_API_KEY`. Il codice passa `EMERGENT_LLM_KEY`
+> direttamente all'API OpenAI: e' probabile che una chiave Emergent non
+> funzioni fuori dalla piattaforma Emergent.
 
 **Senza chiave AI:**
 Le funzionalità AI vengono disabilitate silenziosamente. Il resto dell'applicazione funziona normalmente.
@@ -238,8 +284,10 @@ Al primo avvio vengono creati automaticamente degli utenti demo:
 
 ## Testing
 
-I test sono di integrazione: chiamano via HTTP un backend **gia' avviato**
-(di default `http://localhost:8001`) e usano gli utenti demo.
+La maggior parte dei test e' di integrazione: chiamano via HTTP un backend
+**gia' avviato** (di default `http://localhost:8001`) e usano gli utenti demo.
+`test_italian_holidays.py` e `test_rate_limit.py` sono test unitari e non
+richiedono ne' backend ne' MongoDB.
 
 ```bash
 cd backend
@@ -250,7 +298,7 @@ pip install pytest requests        # se non gia' installati
 export DEMO_PASSWORD="<la tua DEMO_PASSWORD del file .env>"
 pytest tests/ -v
 
-# Risultato atteso: 36 passed
+# Risultato atteso: 45 passed
 ```
 
 Per puntare a un altro backend imposta `REACT_APP_BACKEND_URL`. Non lanciare
@@ -261,27 +309,151 @@ un minuto.
 
 ---
 
-## Deploy
+## Deploy su Render
 
-PowerLeave è deployabile su qualsiasi ambiente cloud standard:
+Il repo contiene `render.yaml` (Blueprint di Render): backend e frontend
+vengono creati con un clic sul **piano gratuito**. Il database e' su
+**MongoDB Atlas** (piano M0 gratuito), perche' Render non offre MongoDB.
+Costo: 0 euro, con i limiti dei piani free (vedi in fondo).
 
-| Provider | Supportato |
-|----------|------------|
-| AWS (ECS, EKS) | ✅ |
-| Azure (Container Apps) | ✅ |
-| Google Cloud Run | ✅ |
-| Railway | ✅ |
-| Render | ✅ |
-| DigitalOcean App Platform | ✅ |
-| Self-hosted (Docker) | ✅ |
-
-### Produzione con Gunicorn
-
-Il Dockerfile backend usa Gunicorn con 4 workers per produzione:
-
-```dockerfile
-CMD ["gunicorn", "server:app", "-w", "4", "-k", "uvicorn.workers.UvicornWorker", "--bind", "0.0.0.0:8001"]
 ```
+browser ──> powerleave-web (sito statico)  ──/api/*──> powerleave-api (Docker)  ──> MongoDB Atlas
+            https://powerleave-web.onrender.com        https://powerleave-api.onrender.com
+```
+
+Il frontend chiama `/api` **sul proprio indirizzo** e Render inoltra al
+backend. Cosi' il cookie di sessione e' "di prima parte" e il login
+funziona anche su Safari/iPhone, che blocca i cookie tra domini diversi.
+
+> In questa guida compaiono solo i **nomi** delle variabili. I valori
+> (password, chiavi) vanno solo nella dashboard e nel tuo password manager:
+> mai in chat, email, issue o nel repo.
+
+### 1. MongoDB Atlas (database, gratis)
+
+1. Crea un account su https://www.mongodb.com/cloud/atlas/register
+2. **Create** → scegli il piano **M0 (Free)**, provider AWS, regione
+   **Frankfurt (eu-central-1)**, la piu' vicina al backend.
+3. **Database Access** → *Add New Database User*: metodo password, ruolo
+   *Read and write to any database*. Genera una password **solo lettere e
+   numeri** (i simboli andrebbero codificati nell'URL) e salvala nel tuo
+   password manager.
+4. **Network Access** → *Add IP Address* → `0.0.0.0/0`. Il piano free di
+   Render non ha IP in uscita fissi; la protezione e' la password lunga.
+5. **Connect** → *Drivers* → copia la stringa `mongodb+srv://...`.
+   Sostituisci `<db_password>` con la password del punto 3 e aggiungi il
+   nome del database prima del `?`:
+   `mongodb+srv://<utente>:<password>@<cluster>.mongodb.net/powerleave?retryWrites=true&w=majority`
+   Questa stringa completa sara' il valore di `MONGO_URL`.
+
+### 2. Genera la chiave segreta (sul tuo computer)
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Il risultato e' il valore di `SECRET_KEY`. Salvalo nel password manager.
+
+### 3. Render: account e Blueprint
+
+1. Crea un account su https://dashboard.render.com/register con
+   **Sign up with GitHub**.
+2. Quando GitHub chiede i permessi, concedi l'accesso **solo** al repository
+   `AngeloAng94/PowerLeave-Enhanced-Ed`.
+3. Dashboard → **New +** → **Blueprint** → scegli il repository, branch
+   `main`. Render legge `render.yaml` e mostra due servizi:
+   `powerleave-api` e `powerleave-web`, entrambi *Free*.
+4. Render chiede i valori delle variabili segnate `sync: false`. Inseriscili
+   cosi':
+
+**powerleave-api** (backend)
+
+| Variabile | Valore da inserire |
+|-----------|--------------------|
+| `MONGO_URL` | la stringa di Atlas del passo 1.5 |
+| `DB_NAME` | `powerleave` |
+| `SECRET_KEY` | la chiave del passo 2 |
+| `CORS_ORIGINS` | `https://powerleave-web.onrender.com` |
+| `SEED_DEMO_USERS` | `false` |
+| `DEMO_PASSWORD` | lascia vuoto (serve solo con `SEED_DEMO_USERS=true`) |
+| `OPENAI_API_KEY` | facoltativa: la tua chiave OpenAI per le funzioni AI |
+| `EMERGENT_LLM_KEY` | lascia vuoto (vedi "Configurazione AI") |
+| `SENDGRID_API_KEY` | facoltativa: per le email |
+| `SENDGRID_FROM_EMAIL` | facoltativa: mittente verificato su SendGrid |
+| `REDIS_URL` | facoltativa: lascia vuoto (vedi "Rate limit sul login") |
+
+`WEB_CONCURRENCY=2` e `RATE_LIMIT_PROXY_HOPS=1` sono gia' impostate dal
+Blueprint.
+
+**powerleave-web** (frontend)
+
+| Variabile | Valore da inserire |
+|-----------|--------------------|
+| `REACT_APP_BACKEND_URL` | `https://powerleave-web.onrender.com` (l'indirizzo del frontend stesso, non quello del backend) |
+
+5. **Apply**. La prima build del backend richiede qualche minuto; segui i
+   log in *powerleave-api → Logs*.
+
+### 4. Controlla gli indirizzi assegnati
+
+Render usa il nome del servizio come indirizzo **se e' libero**. Apri i due
+servizi e leggi l'URL in alto:
+
+- Se il backend **non** e' `https://powerleave-api.onrender.com`: correggi
+  la destinazione della regola in `render.yaml` (sezione `routes`) con una
+  PR, oppure in *powerleave-web → Redirects/Rewrites*.
+- Se il frontend **non** e' `https://powerleave-web.onrender.com`: aggiorna
+  `CORS_ORIGINS` (*powerleave-api → Environment*, salva: il backend si
+  riavvia) e `REACT_APP_BACKEND_URL` (*powerleave-web → Environment*, poi
+  *Manual Deploy → Clear build cache & deploy*, perche' il valore entra
+  nel bundle al momento della build).
+
+Le variabili `sync: false` si cambiano sempre dalla dashboard: un nuovo
+sync del Blueprint non le sovrascrive.
+
+### 5. Verifica il primo deploy
+
+1. `https://powerleave-api.onrender.com/api/health` → `{"status":"healthy",...}`.
+   Dopo 15 minuti senza traffico il servizio free si spegne: la prima
+   richiesta impiega circa un minuto.
+2. `https://powerleave-web.onrender.com/api/health` → la **stessa**
+   risposta: il rewrite verso il backend funziona.
+3. Apri `https://powerleave-web.onrender.com` → **Registrati** con la tua
+   email: crei la tua azienda e diventi admin (in produzione non ci sono
+   utenti demo).
+4. Ricarica la pagina: devi restare connesso (il cookie di sessione
+   funziona). Prova anche da iPhone/Safari.
+5. Crea una richiesta di ferie, approvala, controlla calendario e
+   statistiche; nel calendario devono esserci le festivita' dell'anno
+   corrente e del prossimo.
+6. **Rate limit** (verifica di `RATE_LIMIT_PROXY_HOPS`): dal computer
+   sbaglia la password una decina di volte di fila, poi inserisci quella
+   giusta: per circa un minuto non entri (compare un errore). Nello stesso
+   minuto, da un'altra rete (telefono in 4G/5G, Wi-Fi spento) il login deve
+   funzionare. Se invece anche dal telefono sei bloccato, il backend non
+   vede l'IP reale: prova `RATE_LIMIT_PROXY_HOPS=2` e ripeti il test.
+
+### Limiti del piano gratuito e quando passare a pagamento
+
+- Backend free: 512 MB di RAM, 0,1 CPU, spegnimento dopo 15 minuti senza
+  traffico (risveglio ~1 minuto), 750 ore/mese per workspace.
+- Atlas M0: 512 MB di dati, risorse condivise.
+- Per clienti veri conviene almeno il piano a pagamento piu' basso del
+  backend (niente spegnimento): verifica il prezzo attuale su
+  https://render.com/pricing prima di attivarlo.
+- Dominio personalizzato (es. `app.tuodominio.it`): facoltativo, si
+  aggiunge da *Settings → Custom Domains*; ricordati di aggiornare
+  `CORS_ORIGINS` e `REACT_APP_BACKEND_URL`.
+
+Ogni merge su `main` avvia automaticamente un nuovo deploy di entrambi i
+servizi.
+
+### Altri provider
+
+L'immagine Docker del backend funziona su qualsiasi servizio container
+(Railway, Fly.io, Google Cloud Run, Azure Container Apps, AWS ECS):
+imposta le stesse variabili d'ambiente. Il frontend e' una build statica
+(`yarn build`) servibile da qualsiasi CDN.
 
 ---
 
