@@ -195,3 +195,9 @@ powerleave_project.zip
 # Eccezione: i file .env.example sono modelli SENZA segreti e VANNO committati
 !.env.example
 !backend/.env.example
+
+# Python
+venv/
+.venv/
+__pycache__/
+.pytest_cache/

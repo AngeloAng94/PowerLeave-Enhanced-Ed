@@ -105,54 +105,68 @@ powerleave/
 
 ## Come Avviare in Locale
 
-### Con Docker (Consigliato)
-
-**Prerequisiti**: Docker e Docker Compose installati
+### 1. Configura le variabili d'ambiente (sempre)
 
 ```bash
-# Clona il repository
 git clone https://github.com/AngeloAng94/PowerLeave-Enhanced-Ed.git
 cd PowerLeave-Enhanced-Ed
-
-# Copia e configura le variabili d'ambiente
 cp .env.example .env
-# Modifica .env con le tue configurazioni (soprattutto SECRET_KEY)
-
-# Avvia tutti i servizi
-docker-compose up --build
-
-# L'applicazione sarà disponibile su:
-# Frontend: http://localhost:3000
-# Backend API: http://localhost:8001
-# API Docs: http://localhost:8001/docs
 ```
 
-### Senza Docker
+Compila in `.env` almeno questi valori (nessun segreto ha un default):
 
-**Prerequisiti**: Python 3.11+, Node.js 18+, MongoDB 6.0+
+| Variabile | Cosa mettere |
+|-----------|--------------|
+| `SECRET_KEY` | stringa casuale lunga: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `MONGO_INITDB_ROOT_PASSWORD` | password casuale per l'utente root di MongoDB (solo Docker) |
+| `DEMO_PASSWORD` | password degli utenti demo (se vuota viene generata e stampata una volta nel log) |
+| `SEED_DEMO_USERS` | `true` in locale, `false` in produzione |
+
+Il file `.env` e' ignorato da git: **non committarlo mai**.
+
+### 2a. Con Docker — modalita' sviluppo (hot reload, consigliata in locale)
+
+**Prerequisiti**: Docker e Docker Compose v2
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+- Frontend (dev server React, hot reload): http://localhost:3000
+- Backend (uvicorn `--reload`): http://localhost:8001 — API docs: http://localhost:8001/docs
+- MongoDB: raggiungibile solo da questa macchina su `127.0.0.1:27017`
+
+### 2b. Con Docker — come in produzione
+
+```bash
+docker compose up --build
+```
+
+Backend con Gunicorn (4 worker) su http://localhost:8001, frontend compilato
+servito da nginx su http://localhost:3000. MongoDB **non** e' esposta fuori
+dalla rete Docker.
+
+Stop senza perdere i dati: `docker compose down` (aggiungere `-v` cancella
+anche il volume del database).
+
+### 2c. Senza Docker
+
+**Prerequisiti**: Python 3.11+, Node.js 18+, MongoDB 6.0+ in esecuzione
 
 #### Backend
 
 ```bash
 cd backend
-
-# Crea ambiente virtuale
 python -m venv venv
-source venv/bin/activate  # Linux/Mac
-# oppure: venv\Scripts\activate  # Windows
-
-# Installa dipendenze
+source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 
-# Configura variabili d'ambiente
-export MONGO_URL="mongodb://localhost:27017"
-export DB_NAME="powerleave"
-export SECRET_KEY="your-secret-key-min-32-chars"
+# Il backend legge backend/.env: copialo dal .env della radice e
+# imposta MONGO_URL verso il tuo MongoDB, ad esempio
+#   MONGO_URL=mongodb://localhost:27017                      (senza auth)
+#   MONGO_URL=mongodb://utente:password@localhost:27017/powerleave?authSource=admin
+cp ../.env .env
 
-# (Opzionale) Per AI features
-export OPENAI_API_KEY="sk-..."
-
-# Avvia il server
 uvicorn server:app --host 0.0.0.0 --port 8001 --reload
 ```
 
@@ -160,16 +174,18 @@ uvicorn server:app --host 0.0.0.0 --port 8001 --reload
 
 ```bash
 cd frontend
-
-# Installa dipendenze
-yarn install
-
-# Configura variabili d'ambiente
+yarn install --frozen-lockfile
 echo "REACT_APP_BACKEND_URL=http://localhost:8001" > .env
-
-# Avvia in development
 yarn start
 ```
+
+### 3. Verifica
+
+```bash
+curl http://localhost:8001/api/health      # {"status":"healthy",...}
+```
+
+Apri http://localhost:3000 e accedi con un utente demo (vedi sotto).
 
 ---
 
@@ -222,14 +238,26 @@ Al primo avvio vengono creati automaticamente degli utenti demo:
 
 ## Testing
 
+I test sono di integrazione: chiamano via HTTP un backend **gia' avviato**
+(di default `http://localhost:8001`) e usano gli utenti demo.
+
 ```bash
 cd backend
+source venv/bin/activate
+pip install pytest requests        # se non gia' installati
 
-# Esegui tutti i test
-pytest tests/test_powerleave_api.py -v
+# Stessa DEMO_PASSWORD usata per avviare il backend
+export DEMO_PASSWORD="<la tua DEMO_PASSWORD del file .env>"
+pytest tests/ -v
 
-# Risultato atteso: 36 passed ✅
+# Risultato atteso: 36 passed
 ```
+
+Per puntare a un altro backend imposta `REACT_APP_BACKEND_URL`. Non lanciare
+i test contro un ambiente con dati reali: creano e cancellano richieste.
+Il login e' limitato a 10 tentativi al minuto per IP: se rilanci la suite
+molte volte di fila puoi ricevere `429 Too Many Requests`, basta attendere
+un minuto.
 
 ---
 

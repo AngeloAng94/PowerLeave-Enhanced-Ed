@@ -29,7 +29,7 @@ services:
     environment:
       - MONGO_URL=mongodb://${MONGO_INITDB_ROOT_USERNAME:?Imposta MONGO_INITDB_ROOT_USERNAME nel file .env}:${MONGO_INITDB_ROOT_PASSWORD:?Imposta MONGO_INITDB_ROOT_PASSWORD nel file .env}@mongo:27017/${DB_NAME:-powerleave}?authSource=admin
       - DB_NAME=${DB_NAME:-powerleave}
-      - SECRET_KEY=${SECRET_KEY:?Imposta SECRET_KEY nel file .env (generala con: python -c "import secrets; print(secrets.token_urlsafe(48))")}
+      - 'SECRET_KEY=${SECRET_KEY:?Imposta SECRET_KEY nel file .env (generala con: python -c "import secrets; print(secrets.token_urlsafe(48))")}'
       - DEMO_PASSWORD=${DEMO_PASSWORD:-}
       - SEED_DEMO_USERS=${SEED_DEMO_USERS:-true}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
