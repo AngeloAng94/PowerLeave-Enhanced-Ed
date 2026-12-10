@@ -10,7 +10,9 @@ import os
 import uuid
 from datetime import datetime, timedelta
 
-BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://company-leave-app.preview.emergentagent.com")
+# Default: backend locale. Mai puntare per default a un deploy reale: i test
+# creano e cancellano dati. Per un altro ambiente imposta REACT_APP_BACKEND_URL.
+BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "http://localhost:8001")
 
 # Password degli utenti demo: deve coincidere con DEMO_PASSWORD usata
 # per avviare il backend sotto test. Mai scriverla in chiaro qui.

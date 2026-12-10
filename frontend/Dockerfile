@@ -12,6 +12,11 @@ RUN yarn install --frozen-lockfile
 # Copy source code
 COPY . .
 
+# URL del backend: arriva da docker-compose (build args) e viene
+# incorporato nel bundle da react-scripts al momento della build.
+ARG REACT_APP_BACKEND_URL
+ENV REACT_APP_BACKEND_URL=$REACT_APP_BACKEND_URL
+
 # Build the application
 RUN yarn build
 

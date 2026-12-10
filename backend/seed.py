@@ -4,6 +4,8 @@ import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
+from pymongo.errors import DuplicateKeyError
+
 from database import db, init_leave_balances
 from auth import get_password_hash
 
@@ -25,9 +27,24 @@ def _get_demo_password():
     return generated, True
 
 
+async def _acquire_seed_lock(name):
+    """Lock one-shot per il seed, sicuro con piu' worker in parallelo.
+
+    In produzione Gunicorn avvia N worker e ognuno esegue il lifespan:
+    senza lock il seed veniva inserito N volte (tipi assenza e festivita'
+    duplicati). L'_id di MongoDB e' sempre unico, quindi solo il primo
+    worker riesce a inserire il documento e fa il seed.
+    """
+    try:
+        await db.seed_locks.insert_one({"_id": name, "created_at": datetime.now(timezone.utc)})
+        return True
+    except DuplicateKeyError:
+        return False
+
+
 async def seed_default_data():
     existing_types = await db.leave_types.count_documents({})
-    if existing_types == 0:
+    if existing_types == 0 and await _acquire_seed_lock("default_leave_types"):
         default_types = [
             {"id": "ferie", "name": "Ferie", "color": "#22C55E", "days_per_year": 26, "org_id": None},
             {"id": "permesso", "name": "Permesso", "color": "#3B82F6", "days_per_year": 32, "org_id": None},
@@ -37,7 +54,7 @@ async def seed_default_data():
         await db.leave_types.insert_many(default_types)
 
     existing_closures = await db.company_closures.count_documents({})
-    if existing_closures == 0:
+    if existing_closures == 0 and await _acquire_seed_lock("default_closures"):
         holidays = [
             {"id": str(uuid.uuid4()), "org_id": None, "start_date": "2026-01-01", "end_date": "2026-01-01", "reason": "Capodanno", "type": "holiday"},
             {"id": str(uuid.uuid4()), "org_id": None, "start_date": "2026-01-06", "end_date": "2026-01-06", "reason": "Epifania", "type": "holiday"},
@@ -81,10 +98,14 @@ async def seed_demo_users():
     org_id = "org_demo"
     now = datetime.now(timezone.utc)
 
-    await db.organizations.insert_one({
-        "org_id": org_id, "name": "PowerLeave Demo",
-        "created_at": now, "owner_id": "user_admin"
-    })
+    try:
+        await db.organizations.insert_one({
+            "org_id": org_id, "name": "PowerLeave Demo",
+            "created_at": now, "owner_id": "user_admin"
+        })
+    except DuplicateKeyError:
+        # Un altro worker sta gia' creando i dati demo.
+        return
 
     users = [
         {"user_id": "user_admin", "email": "admin@demo.it", "name": "Marco Rossi",
