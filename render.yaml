@@ -1,0 +1,82 @@
+# PowerLeave — Blueprint Render (https://render.com/docs/blueprint-spec)
+#
+# Crea due servizi sul piano gratuito:
+#   - powerleave-api : backend FastAPI (Docker, piano free, 512 MB)
+#   - powerleave-web : frontend React (sito statico, gratuito)
+# Il database NON e' qui: Render non offre MongoDB gestito. Usa MongoDB
+# Atlas (piano M0 gratuito) e incolla la stringa di connessione in MONGO_URL.
+#
+# Nessun segreto in questo file: ogni variabile con "sync: false" viene
+# chiesta da Render nella dashboard alla PRIMA creazione del Blueprint.
+# Le modifiche successive a quelle variabili si fanno dalla dashboard
+# (Service -> Environment): un nuovo sync del Blueprint le ignora.
+#
+# Guida passo-passo: README.md, sezione "Deploy su Render".
+
+services:
+  # ---------------------------------------------------------------- backend
+  - type: web
+    name: powerleave-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      # --- obbligatorie
+      - key: MONGO_URL            # stringa mongodb+srv://... di MongoDB Atlas
+        sync: false
+      - key: DB_NAME              # es. powerleave
+        sync: false
+      - key: SECRET_KEY           # stringa casuale lunga (vedi README)
+        sync: false
+      - key: CORS_ORIGINS         # URL pubblico del frontend, senza slash finale
+        sync: false
+      - key: SEED_DEMO_USERS      # in produzione: false
+        sync: false
+      - key: DEMO_PASSWORD        # usata solo se SEED_DEMO_USERS=true
+        sync: false
+      # --- facoltative (lasciare vuote per disattivare la funzione)
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: EMERGENT_LLM_KEY
+        sync: false
+      - key: SENDGRID_API_KEY
+        sync: false
+      - key: SENDGRID_FROM_EMAIL
+        sync: false
+      - key: REDIS_URL            # rate limit condiviso tra worker (opzionale)
+        sync: false
+      # --- configurazione non segreta
+      - key: WEB_CONCURRENCY      # worker Gunicorn: 2 stanno nei 512 MB del piano free
+        value: "2"
+      - key: RATE_LIMIT_PROXY_HOPS # Render mette un proxy davanti al servizio
+        value: "1"
+
+  # --------------------------------------------------------------- frontend
+  - type: web
+    name: powerleave-web
+    runtime: static
+    rootDir: ./frontend
+    buildCommand: yarn install --frozen-lockfile && yarn build
+    staticPublishPath: ./build
+    autoDeployTrigger: commit
+    envVars:
+      # URL pubblico di QUESTO sito (es. https://powerleave-web.onrender.com):
+      # il frontend chiama <questo URL>/api/... e la regola qui sotto inoltra
+      # al backend. Cosi' il cookie di sessione resta "di prima parte" e il
+      # login funziona anche su Safari/iOS. Vale al momento della build:
+      # dopo averla cambiata serve un nuovo deploy del sito.
+      - key: REACT_APP_BACKEND_URL
+        sync: false
+      - key: NODE_VERSION
+        value: "24"
+    routes:
+      # Inoltra le chiamate API al backend. Se Render assegna al backend un
+      # URL diverso da https://powerleave-api.onrender.com, correggi qui la
+      # destinazione (oppure nella dashboard: powerleave-web -> Redirects/Rewrites).
+      - type: rewrite
+        source: /api/*
+        destination: https://powerleave-api.onrender.com/api/*
