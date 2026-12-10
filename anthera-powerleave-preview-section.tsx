@@ -292,7 +292,7 @@ Cattura questi screenshot dal tuo browser (1920x1080, dark mode):
 4. Statistiche: https://company-leave-app.preview.emergentagent.com/#/dashboard (click su Statistiche)
 5. Impostazioni: https://company-leave-app.preview.emergentagent.com/#/dashboard (click su Impostazioni)
 
-Login: admin@demo.it / demo123
+Login: admin@demo.it / (password demo: vedi DEMO_PASSWORD)
 
 Suggerimento: Usa un tool come CleanShot, ShareX o semplicemente il browser DevTools 
 per catturare screenshot ad alta risoluzione senza la barra del browser.

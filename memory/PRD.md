@@ -12,10 +12,10 @@ Sistema di gestione ferie per aziende italiane con design moderno, configurabile
 ## Demo Users
 | Email | Password | Ruolo |
 |-------|----------|-------|
-| admin@demo.it | demo123 | Admin |
-| mario@demo.it | demo123 | User |
-| anna@demo.it | demo123 | User |
-| luigi@demo.it | demo123 | User |
+| admin@demo.it | <impostata-via-DEMO_PASSWORD> | Admin |
+| mario@demo.it | <impostata-via-DEMO_PASSWORD> | User |
+| anna@demo.it | <impostata-via-DEMO_PASSWORD> | User |
+| luigi@demo.it | <impostata-via-DEMO_PASSWORD> | User |
 
 ## What's Been Implemented
 

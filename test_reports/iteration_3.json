@@ -28,8 +28,8 @@
     "frontend": "100% - All E2E tests passed"
   },
   "test_credentials": {
-    "admin": {"email": "admin@demo.it", "password": "demo123"},
-    "user": {"email": "mario@demo.it", "password": "demo123"}
+    "admin": {"email": "admin@demo.it", "password": "<impostata-via-DEMO_PASSWORD>"},
+    "user": {"email": "mario@demo.it", "password": "<impostata-via-DEMO_PASSWORD>"}
   },
   "seed_data_creation": "Backend has pre-seeded Italian holidays for 2026 and 4 demo users",
   "retest_needed": false,
@@ -67,7 +67,7 @@
     "Frontend: Logout functionality"
   ],
   "features_verified": {
-    "login_credentials": "admin@demo.it/demo123 working",
+    "login_credentials": "admin@demo.it/<impostata-via-DEMO_PASSWORD> working",
     "session_persistence": "Navigating between pages maintains login state",
     "theme_toggle": "Light/dark mode toggle working in header",
     "sidebar_menu": ["Dashboard", "Calendario", "Richieste Ferie", "Bacheca", "Chiusure", "Team", "Statistiche", "Impostazioni"],

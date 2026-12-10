@@ -185,3 +185,13 @@ temp/
 # Environment files
 *.env
 *.env.*
+
+
+# Secrets — mai committare (rimossi dal repo in fix/powerleave-igiene-sicurezza-2026-12-10)
+.env.import
+cookies.txt
+powerleave_project.zip
+
+# Eccezione: i file .env.example sono modelli SENZA segreti e VANNO committati
+!.env.example
+!backend/.env.example
