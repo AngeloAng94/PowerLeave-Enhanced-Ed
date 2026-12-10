@@ -1,8 +1,28 @@
+import logging
+import os
+import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
 from database import db, init_leave_balances
 from auth import get_password_hash
+
+logger = logging.getLogger("powerleave")
+
+
+def _get_demo_password():
+    """Password degli utenti demo.
+
+    Viene letta da DEMO_PASSWORD. Se la variabile non e' impostata, viene
+    generata una password casuale e stampata UNA sola volta nel log di
+    avvio (mai committata in chiaro). In produzione impostare
+    DEMO_PASSWORD oppure disabilitare il seed demo con SEED_DEMO_USERS=false.
+    """
+    password = os.environ.get("DEMO_PASSWORD")
+    if password:
+        return password, False
+    generated = secrets.token_urlsafe(16)
+    return generated, True
 
 
 async def seed_default_data():
@@ -36,9 +56,27 @@ async def seed_default_data():
 
 
 async def seed_demo_users():
+    """Crea gli utenti demo solo se non esistono e se il seed demo e' attivo.
+
+    Disattivabile in produzione con SEED_DEMO_USERS=false.
+    """
+    if os.environ.get("SEED_DEMO_USERS", "true").lower() in ("false", "0", "no"):
+        logger.info("Seed utenti demo disabilitato (SEED_DEMO_USERS=false).")
+        return
+
     existing = await db.users.find_one({"email": "admin@demo.it"})
     if existing:
         return
+
+    demo_password, generated = _get_demo_password()
+    if generated:
+        logger.warning(
+            "DEMO_PASSWORD non impostata: generata una password demo casuale. "
+            "Viene stampata UNA sola volta qui sotto: conservala in un luogo "
+            "sicuro e impostala come DEMO_PASSWORD al prossimo avvio. "
+            "Password demo generata: %s",
+            demo_password,
+        )
 
     org_id = "org_demo"
     now = datetime.now(timezone.utc)
@@ -50,16 +88,16 @@ async def seed_demo_users():
 
     users = [
         {"user_id": "user_admin", "email": "admin@demo.it", "name": "Marco Rossi",
-         "password_hash": get_password_hash("demo123"), "role": "admin",
+         "password_hash": get_password_hash(demo_password), "role": "admin",
          "org_id": org_id, "picture": None, "created_at": now},
         {"user_id": "user_mario", "email": "mario@demo.it", "name": "Mario Bianchi",
-         "password_hash": get_password_hash("demo123"), "role": "user",
+         "password_hash": get_password_hash(demo_password), "role": "user",
          "org_id": org_id, "picture": None, "created_at": now},
         {"user_id": "user_anna", "email": "anna@demo.it", "name": "Anna Verdi",
-         "password_hash": get_password_hash("demo123"), "role": "user",
+         "password_hash": get_password_hash(demo_password), "role": "user",
          "org_id": org_id, "picture": None, "created_at": now},
         {"user_id": "user_luigi", "email": "luigi@demo.it", "name": "Luigi Neri",
-         "password_hash": get_password_hash("demo123"), "role": "user",
+         "password_hash": get_password_hash(demo_password), "role": "user",
          "org_id": org_id, "picture": None, "created_at": now},
     ]
     await db.users.insert_many(users)
