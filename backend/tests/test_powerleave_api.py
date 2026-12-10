@@ -12,6 +12,15 @@ from datetime import datetime, timedelta
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://company-leave-app.preview.emergentagent.com")
 
+# Password degli utenti demo: deve coincidere con DEMO_PASSWORD usata
+# per avviare il backend sotto test. Mai scriverla in chiaro qui.
+DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD")
+if not DEMO_PASSWORD:
+    raise RuntimeError(
+        "DEMO_PASSWORD non impostata: i test di login demo richiedono "
+        "DEMO_PASSWORD (stesso valore usato per avviare il backend)."
+    )
+
 # Unique run ID to avoid collisions across consecutive runs
 RUN_ID = uuid.uuid4().hex[:8]
 
@@ -30,7 +39,7 @@ TEST_MONTH = FUTURE_DATE_BASE.month
 @pytest.fixture(scope="session")
 def admin_token():
     resp = requests.post(f"{BASE_URL}/api/auth/login", json={
-        "email": "admin@demo.it", "password": "demo123"
+        "email": "admin@demo.it", "password": DEMO_PASSWORD
     })
     assert resp.status_code == 200, f"Admin login failed: {resp.text}"
     return resp.json()["token"]
@@ -39,7 +48,7 @@ def admin_token():
 @pytest.fixture(scope="session")
 def user_token():
     resp = requests.post(f"{BASE_URL}/api/auth/login", json={
-        "email": "mario@demo.it", "password": "demo123"
+        "email": "mario@demo.it", "password": DEMO_PASSWORD
     })
     assert resp.status_code == 200, f"User login failed: {resp.text}"
     return resp.json()["token"]
@@ -95,7 +104,7 @@ class TestHealthCheck:
 class TestAuthentication:
     def test_login_admin(self):
         resp = requests.post(f"{BASE_URL}/api/auth/login", json={
-            "email": "admin@demo.it", "password": "demo123"
+            "email": "admin@demo.it", "password": DEMO_PASSWORD
         })
         assert resp.status_code == 200
         data = resp.json()
@@ -104,7 +113,7 @@ class TestAuthentication:
 
     def test_login_user(self):
         resp = requests.post(f"{BASE_URL}/api/auth/login", json={
-            "email": "mario@demo.it", "password": "demo123"
+            "email": "mario@demo.it", "password": DEMO_PASSWORD
         })
         assert resp.status_code == 200
         assert resp.json()["role"] == "user"
