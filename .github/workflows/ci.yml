@@ -34,6 +34,7 @@ jobs:
           MONGO_URL: mongodb://localhost:27017
           DB_NAME: powerleave_ci
           SECRET_KEY: ci-test-secret-key-not-for-production
+          DEMO_PASSWORD: ci-demo-password-not-for-production
         run: |
           uvicorn server:app --host 0.0.0.0 --port 8001 &
           sleep 5
@@ -43,6 +44,7 @@ jobs:
         working-directory: backend
         env:
           REACT_APP_BACKEND_URL: http://localhost:8001
+          DEMO_PASSWORD: ci-demo-password-not-for-production
         run: pytest tests/ -v --tb=short --junitxml=../test_reports/ci_results.xml
 
   frontend:
