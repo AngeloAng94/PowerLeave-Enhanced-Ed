@@ -117,7 +117,7 @@ export default function LoginPage() {
         </p>
 
         <div style={{ marginTop: '24px', padding: '12px', borderRadius: '8px', background: 'var(--muted)', fontSize: '12px', color: 'var(--muted-foreground)' }}>
-          <strong>Demo:</strong> admin@demo.it / demo123
+          <strong>Demo:</strong> admin@demo.it — la password demo e' configurata dall'amministratore (variabile DEMO_PASSWORD).
         </div>
       </div>
       </div>
