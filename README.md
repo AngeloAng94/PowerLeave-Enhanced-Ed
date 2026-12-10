@@ -111,8 +111,8 @@ powerleave/
 
 ```bash
 # Clona il repository
-git clone https://github.com/your-repo/powerleave.git
-cd powerleave
+git clone https://github.com/AngeloAng94/PowerLeave-Enhanced-Ed.git
+cd PowerLeave-Enhanced-Ed
 
 # Copia e configura le variabili d'ambiente
 cp .env.example .env
@@ -207,10 +207,16 @@ Al primo avvio vengono creati automaticamente degli utenti demo:
 
 | Email | Password | Ruolo |
 |-------|----------|-------|
-| admin@demo.it | demo123 | Admin |
-| mario@demo.it | demo123 | User |
-| anna@demo.it | demo123 | User |
-| luigi@demo.it | demo123 | User |
+| admin@demo.it | impostata via `DEMO_PASSWORD` | Admin |
+| mario@demo.it | impostata via `DEMO_PASSWORD` | User |
+| anna@demo.it | impostata via `DEMO_PASSWORD` | User |
+| luigi@demo.it | impostata via `DEMO_PASSWORD` | User |
+
+> La password demo **non** e' scritta in chiaro in nessun file del repo.
+> Impostala in `.env` con `DEMO_PASSWORD`. Se la variabile e' vuota, al primo
+> avvio ne viene generata una casuale e stampata **una sola volta** nel log
+> del backend. In produzione disabilita gli utenti demo con
+> `SEED_DEMO_USERS=false`.
 
 ---
 
