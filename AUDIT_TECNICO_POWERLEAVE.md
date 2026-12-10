@@ -851,10 +851,10 @@ yarn start
 
 | Ruolo | Email | Password |
 |-------|-------|----------|
-| Admin | admin@demo.it | demo123 |
-| User  | mario@demo.it | demo123 |
-| User  | anna@demo.it  | demo123 |
-| User  | luigi@demo.it | demo123 |
+| Admin | admin@demo.it | <impostata-via-DEMO_PASSWORD> |
+| User  | mario@demo.it | <impostata-via-DEMO_PASSWORD> |
+| User  | anna@demo.it  | <impostata-via-DEMO_PASSWORD> |
+| User  | luigi@demo.it | <impostata-via-DEMO_PASSWORD> |
 
 ### 10.5 Verifica Funzionamento
 
@@ -865,7 +865,7 @@ curl http://localhost:8001/api/health
 # Login
 curl -X POST http://localhost:8001/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@demo.it","password":"demo123"}'
+  -d '{"email":"admin@demo.it","password":"<impostata-via-DEMO_PASSWORD>"}'
 
 # Stats (con token dal login)
 curl http://localhost:8001/api/stats \
