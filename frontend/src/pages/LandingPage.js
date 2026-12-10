@@ -143,7 +143,6 @@ export default function LandingPage() {
             fontSize: '16px', fontWeight: 500, background: 'var(--card)',
           }}>
             Guarda la Demo
-            <span style={{ marginLeft: '8px', fontSize: '12px', opacity: 0.7 }}>admin@demo.it / demo123</span>
           </Link>
         </div>
 
