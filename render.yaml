@@ -41,15 +41,17 @@ services:
       # --- facoltative (lasciare vuote per disattivare la funzione)
       - key: OPENAI_API_KEY
         sync: false
-      - key: EMERGENT_LLM_KEY
-        sync: false
       - key: SENDGRID_API_KEY
         sync: false
       - key: SENDGRID_FROM_EMAIL
         sync: false
       - key: REDIS_URL            # rate limit condiviso tra worker (opzionale)
         sync: false
-      - key: PUBLIC_APP_URL       # URL pubblico del frontend, per link e logo nelle email
+      - key: PUBLIC_APP_URL       # URL pubblico del frontend: redirect URI Google, ritorno all'app, email
+        sync: false
+      - key: GOOGLE_CLIENT_ID     # client OAuth Google di Anthera (opzionale: senza, niente pulsante Google)
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
         sync: false
       # --- configurazione non segreta
       - key: WEB_CONCURRENCY      # worker Gunicorn: 2 stanno nei 512 MB del piano free

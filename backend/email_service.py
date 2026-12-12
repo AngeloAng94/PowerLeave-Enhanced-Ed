@@ -17,7 +17,9 @@ FROM_NAME = os.environ.get("SENDGRID_FROM_NAME", "PowerLeave")
 
 # URL pubblico del frontend (es. https://powerleave-web.onrender.com): usato per
 # il link di accesso e per il logo nelle email. Facoltativo.
-PUBLIC_APP_URL = os.environ.get("PUBLIC_APP_URL", "http://localhost:3000").rstrip("/")
+from config import CORS_ORIGINS  # noqa: E402
+
+PUBLIC_APP_URL = (os.environ.get("PUBLIC_APP_URL", "").strip() or CORS_ORIGINS[0]).rstrip("/")
 DEFAULT_LOGIN_URL = f"{PUBLIC_APP_URL}/#/login"
 
 

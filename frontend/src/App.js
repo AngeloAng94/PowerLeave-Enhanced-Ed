@@ -8,7 +8,6 @@ import { Toaster } from './components/ui/sonner';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
-import AuthCallback from './pages/AuthCallback';
 import Dashboard from './pages/Dashboard';
 import FirstLoginPage from './pages/FirstLoginPage';
 
@@ -72,7 +71,6 @@ function AppRoutes() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
         <Route path="/register" element={<PublicRoute><RegisterPage /></PublicRoute>} />
-        <Route path="/auth/callback" element={<AuthCallback />} />
         
         {/* First login route */}
         <Route path="/first-login" element={<FirstLoginRoute><FirstLoginPage /></FirstLoginRoute>} />

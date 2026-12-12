@@ -57,9 +57,10 @@ export function AuthProvider({ children }) {
     setUser(prev => prev ? { ...prev, ...updates } : null);
   };
 
-  const loginWithGoogle = () => {
-    const redirectUrl = `${window.location.origin}/#/auth/callback`;
-    window.location.href = `https://auth.emergentapi.com/api/auth/google?redirect_url=${encodeURIComponent(redirectUrl)}&app_name=PowerLeave`;
+  // Accesso con Google: redirect server-side (nessuno script Google nella pagina).
+  // Il backend gestisce state, PKCE e verifica, poi riporta qui con il cookie di sessione.
+  const loginWithGoogle = (mode = 'login') => {
+    window.location.href = `${API_URL}/api/auth/google/start?mode=${mode === 'register' ? 'register' : 'login'}`;
   };
 
   return (

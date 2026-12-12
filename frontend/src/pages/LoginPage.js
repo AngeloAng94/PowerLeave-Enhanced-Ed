@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from '../components/Brand';
-import { AuthLayout, GoogleIcon } from '../components/BrandShell';
+import { AuthLayout, GoogleSignIn, useGoogleError } from '../components/BrandShell';
 
 export default function LoginPage() {
   const { login, loginWithGoogle } = useAuth();
@@ -11,6 +11,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const googleError = useGoogleError();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -40,8 +41,8 @@ export default function LoginPage() {
           <p>Ferie, permessi e approvazioni del tuo team</p>
         </div>
 
-        {error && (
-          <div data-testid="login-error" role="alert" className="pl-error">{error}</div>
+        {(error || googleError) && (
+          <div data-testid="login-error" role="alert" className="pl-error">{error || googleError}</div>
         )}
 
         <form onSubmit={handleSubmit}>
@@ -58,12 +59,7 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="pl-divider">oppure</div>
-
-        <button data-testid="google-login" type="button" onClick={loginWithGoogle} className="pl-btn pl-btn-google pl-btn-block">
-          <GoogleIcon />
-          Accedi con Google
-        </button>
+        <GoogleSignIn testId="google-login" onClick={() => loginWithGoogle('login')} />
 
         <p className="pl-auth-alt">
           Non hai un account? <Link to="/register">Registrati</Link>

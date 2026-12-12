@@ -54,7 +54,7 @@ PowerLeave è un sistema completo per la gestione delle ferie, permessi e assenz
 ✅ **GitHub Actions: Backend + Frontend PASSING**
 
 La pipeline CI verifica:
-- Test suite backend (pytest, 45 test)
+- Test suite backend (pytest, 66 test)
 - Build frontend (React)
 - Lockfile integrity (yarn.lock)
 
@@ -78,7 +78,7 @@ powerleave/
 │   │   ├── team.py
 │   │   ├── ai.py          # AI endpoints
 │   │   └── ...
-│   ├── tests/             # Test suite (45 test)
+│   ├── tests/             # Test suite (66 test)
 │   ├── requirements.txt
 │   └── Dockerfile
 ├── frontend/
@@ -243,23 +243,98 @@ PowerLeave include funzionalità AI opzionali powered by GPT-4o-mini:
 
 ### Configurazione
 
-**Su piattaforma Emergent:**
-```bash
-# Automatico - usa EMERGENT_LLM_KEY
-```
-
-**Su ambienti esterni (AWS, Azure, Railway, Render, ecc.):**
 ```bash
 # backend/.env oppure variabili d'ambiente del servizio
 OPENAI_API_KEY=<la tua chiave OpenAI>
 ```
 
-> Fuori da Emergent usa `OPENAI_API_KEY`. Il codice passa `EMERGENT_LLM_KEY`
-> direttamente all'API OpenAI: e' probabile che una chiave Emergent non
-> funzioni fuori dalla piattaforma Emergent.
+Suggerimento del tipo di assenza e report mensile usano la chiave; Team
+Insights e' calcolato dai dati di calendario e saldi e funziona anche senza.
 
 **Senza chiave AI:**
 Le funzionalità AI vengono disabilitate silenziosamente. Il resto dell'applicazione funziona normalmente.
+
+---
+
+## Login con Google
+
+L'accesso con Google usa un client OAuth **proprio di Anthera** (nessun
+servizio intermedio): il browser va a Google, Google torna al nostro dominio,
+il backend verifica l'identita' e apre la stessa sessione del login con
+email e password. Nessuno script Google viene caricato nelle pagine.
+
+- Senza `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` il pulsante "Continua con
+  Google" **non compare** e il login con email e password funziona come sempre.
+- Email gia' registrata: l'account viene collegato a Google e si entra.
+- Email nuova: viene creata una nuova azienda con l'utente come
+  amministratore (stessa logica della registrazione con email e password;
+  il nome azienda si cambia poi dalle impostazioni).
+- Google deve aver verificato l'email, altrimenti l'accesso e' rifiutato.
+
+### Redirect URI da registrare
+
+| Ambiente | Redirect URI (copiala esattamente) |
+|----------|------------------------------------|
+| Produzione Render | `https://powerleave-web.onrender.com/api/auth/google/callback` |
+| Locale (Docker o senza Docker) | `http://localhost:8001/api/auth/google/callback` |
+| Futuro sottodominio | `https://powerleave.antherasystems.com/api/auth/google/callback` |
+
+La redirect URI e' sempre `PUBLIC_APP_URL` + `/api/auth/google/callback`
+(sul dominio del **frontend**: il rewrite `/api/*` la inoltra al backend, cosi'
+il cookie di sessione resta di prima parte). Se `PUBLIC_APP_URL` e' vuota si
+usa l'origine della richiesta, che in locale e' il backend su `localhost:8001`.
+
+### Passi in Google Cloud Console (una volta sola)
+
+1. Vai su https://console.cloud.google.com/ con l'account Google di Anthera.
+2. In alto: **Seleziona progetto → Nuovo progetto**, nome ad esempio
+   `PowerLeave`, poi **Crea** e selezionalo.
+3. Menu **API e servizi → Schermata consenso OAuth** (in alcune console:
+   **Google Auth Platform → Branding**):
+   - tipo utente **Esterno**;
+   - nome app `PowerLeave`, email di assistenza, logo facoltativo
+     (`frontend/public/brand/icon-512.png`);
+   - domini autorizzati: `onrender.com` (e in futuro `antherasystems.com`);
+   - scope: `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`
+     (sono scope di base, non richiedono verifica di Google);
+   - finche' l'app e' in modalita' **Test** possono entrare solo gli utenti
+     aggiunti in **Utenti di test**; per aprirla a tutti premi **Pubblica app**.
+4. Menu **API e servizi → Credenziali → Crea credenziali → ID client OAuth**:
+   - tipo di applicazione **Applicazione web**, nome `PowerLeave web`;
+   - **Origini JavaScript autorizzate**: puoi lasciarle vuote (non usiamo
+     script Google nel browser);
+   - **URI di reindirizzamento autorizzati**: incolla la redirect URI di
+     produzione della tabella sopra (e, se vuoi provare in locale, anche
+     quella locale);
+   - **Crea**: Google mostra **ID client** e **Client secret**. Copiali
+     direttamente nel password manager, non in chat o email.
+5. Su Render, **powerleave-api → Environment**: imposta `GOOGLE_CLIENT_ID`,
+   `GOOGLE_CLIENT_SECRET` e `PUBLIC_APP_URL`
+   (`https://powerleave-web.onrender.com`), poi **Save**: il backend si riavvia.
+   Le variabili `sync: false` aggiunte dopo la creazione del Blueprint vanno
+   inserite qui a mano.
+6. Verifica: apri `https://powerleave-web.onrender.com/api/auth/providers`
+   → `"google": true`; nella pagina di accesso compare **Continua con
+   Google**; fai login e ricarica la pagina: devi restare connesso.
+
+### Aggiungere il sottodominio powerleave.antherasystems.com (in futuro)
+
+1. Collega il dominio al servizio `powerleave-web` (Render → Settings →
+   Custom Domains) e attendi il certificato.
+2. In Google Cloud Console aggiungi la redirect URI
+   `https://powerleave.antherasystems.com/api/auth/google/callback` (tieni
+   anche quella `onrender.com` finche' serve) e il dominio autorizzato
+   `antherasystems.com`.
+3. Su Render aggiorna `PUBLIC_APP_URL` e `CORS_ORIGINS` del backend e
+   `REACT_APP_BACKEND_URL` del frontend al nuovo indirizzo, poi rifai il
+   deploy del frontend.
+
+### Messaggi d'errore
+
+Se qualcosa va storto si torna alla pagina di accesso con un messaggio:
+consenso negato, email non verificata da Google, account disabilitato, email
+gia' collegata a un altro account Google, richiesta scaduta, verifica non
+riuscita. Nell'URL c'e' solo un codice d'errore, mai token.
 
 ---
 
@@ -286,8 +361,9 @@ Al primo avvio vengono creati automaticamente degli utenti demo:
 
 La maggior parte dei test e' di integrazione: chiamano via HTTP un backend
 **gia' avviato** (di default `http://localhost:8001`) e usano gli utenti demo.
-`test_italian_holidays.py` e `test_rate_limit.py` sono test unitari e non
-richiedono ne' backend ne' MongoDB.
+`test_italian_holidays.py`, `test_rate_limit.py` e `test_google_oauth.py`
+(login con Google contro un provider simulato) sono test unitari e non
+richiedono ne' backend ne' MongoDB ne' credenziali Google.
 
 ```bash
 cd backend
@@ -298,7 +374,7 @@ pip install pytest requests        # se non gia' installati
 export DEMO_PASSWORD="<la tua DEMO_PASSWORD del file .env>"
 pytest tests/ -v
 
-# Risultato atteso: 45 passed
+# Risultato atteso: 66 passed
 ```
 
 Per puntare a un altro backend imposta `REACT_APP_BACKEND_URL`. Non lanciare
@@ -377,11 +453,12 @@ Il risultato e' il valore di `SECRET_KEY`. Salvalo nel password manager.
 | `SEED_DEMO_USERS` | `false` |
 | `DEMO_PASSWORD` | lascia vuoto (serve solo con `SEED_DEMO_USERS=true`) |
 | `OPENAI_API_KEY` | facoltativa: la tua chiave OpenAI per le funzioni AI |
-| `EMERGENT_LLM_KEY` | lascia vuoto (vedi "Configurazione AI") |
 | `SENDGRID_API_KEY` | facoltativa: per le email |
 | `SENDGRID_FROM_EMAIL` | facoltativa: mittente verificato su SendGrid |
 | `REDIS_URL` | facoltativa: lascia vuoto (vedi "Rate limit sul login") |
-| `PUBLIC_APP_URL` | facoltativa: `https://powerleave-web.onrender.com` (link e logo nelle email) |
+| `PUBLIC_APP_URL` | `https://powerleave-web.onrender.com` (redirect URI di Google, ritorno all'app, link e logo nelle email) |
+| `GOOGLE_CLIENT_ID` | facoltativa: Client ID Google (vedi "Login con Google") |
+| `GOOGLE_CLIENT_SECRET` | facoltativa: Client secret Google (vedi "Login con Google") |
 
 `WEB_CONCURRENCY=2` e `RATE_LIMIT_PROXY_HOPS=1` sono gia' impostate dal
 Blueprint.

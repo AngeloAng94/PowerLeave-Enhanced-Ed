@@ -12,8 +12,8 @@ from typing import Optional, Dict, Any, List
 
 logger = logging.getLogger(__name__)
 
-# Check if AI is enabled - supports both OPENAI_API_KEY and EMERGENT_LLM_KEY
-OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY") or os.environ.get("EMERGENT_LLM_KEY")
+# Funzioni LLM attive solo con una chiave OpenAI
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
 AI_ENABLED = bool(OPENAI_API_KEY)
 
 if AI_ENABLED:
