@@ -40,6 +40,7 @@ services:
       - SENDGRID_API_KEY=${SENDGRID_API_KEY:-}
       - SENDGRID_FROM_EMAIL=${SENDGRID_FROM_EMAIL:-noreply@powerleave.app}
       - SENDGRID_FROM_NAME=${SENDGRID_FROM_NAME:-PowerLeave}
+      - PUBLIC_APP_URL=${PUBLIC_APP_URL:-http://localhost:3000}
     networks:
       - powerleave-network
 

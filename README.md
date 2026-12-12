@@ -381,6 +381,7 @@ Il risultato e' il valore di `SECRET_KEY`. Salvalo nel password manager.
 | `SENDGRID_API_KEY` | facoltativa: per le email |
 | `SENDGRID_FROM_EMAIL` | facoltativa: mittente verificato su SendGrid |
 | `REDIS_URL` | facoltativa: lascia vuoto (vedi "Rate limit sul login") |
+| `PUBLIC_APP_URL` | facoltativa: `https://powerleave-web.onrender.com` (link e logo nelle email) |
 
 `WEB_CONCURRENCY=2` e `RATE_LIMIT_PROXY_HOPS=1` sono gia' impostate dal
 Blueprint.

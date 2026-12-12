@@ -1,21 +1,14 @@
 import React from 'react';
+import { brandAsset } from './Brand';
 
-// New PowerLeave logo (by Anthera)
-const LOGO_URL = 'https://customer-assets.emergentagent.com/job_0549d4d8-9385-420c-b805-6d37ad84a39c/artifacts/jf8k1690_PowerLeave%20-%20ByANTHERA.png';
-
-// Anthera company logo
-export const ANTHERA_LOGO_URL = 'https://customer-assets.emergentagent.com/job_0549d4d8-9385-420c-b805-6d37ad84a39c/artifacts/y1yugvq8_ANTHERA.png';
-
-export const RocketLogo = ({ size = 32 }) => (
-  <img 
-    src={LOGO_URL} 
-    alt="PowerLeave Logo" 
-    style={{ 
-      width: size, 
-      height: size, 
-      objectFit: 'contain',
-      borderRadius: '8px'
-    }} 
+// Marchio PowerLeave (SVG nel repo: public/brand/powerleave-mark.svg)
+export const RocketLogo = ({ size = 32, alt = 'PowerLeave' }) => (
+  <img
+    src={brandAsset('powerleave-mark.svg')}
+    alt={alt}
+    width={size}
+    height={size}
+    style={{ width: size, height: size, objectFit: 'contain', display: 'block' }}
   />
 );
 
