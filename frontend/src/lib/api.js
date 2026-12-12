@@ -14,8 +14,11 @@ const api = {
         credentials: 'include',  // Send HttpOnly cookies
       });
 
-      if (response.status === 401) {
-        // Redirect to login - will be handled by HashRouter
+      // Sessione scaduta durante l'uso: torna al login. Le chiamate di
+      // autenticazione (/api/auth/*) gestiscono da sole il 401: il controllo
+      // di sessione all'avvio non deve spostare i visitatori dalla landing,
+      // e un login fallito deve mostrare il messaggio del backend.
+      if (response.status === 401 && !endpoint.startsWith('/api/auth/')) {
         window.location.href = window.location.origin + '/#/login';
         throw new Error('Non autenticato');
       }

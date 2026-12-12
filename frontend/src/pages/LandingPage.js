@@ -1,419 +1,344 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import { RocketLogo, ANTHERA_LOGO_URL } from '../components/Icons';
-import ThemeToggle from '../components/ThemeToggle';
+import { BrandLogo, AntheraMark, ANTHERA_URL } from '../components/Brand';
+import { BrandHeader } from '../components/BrandShell';
+
+// Icone lineari (stile coerente con il resto dell'app)
+const I = {
+  inbox: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>,
+  check: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>,
+  calendar: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
+  wallet: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M16 13h2"/><path d="M2 10h20"/></svg>,
+  flag: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>,
+  chart: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>,
+  megaphone: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
+  users: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+  shield: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
+  spark: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/><path d="M19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z"/></svg>,
+  tag: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>,
+  doc: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>,
+  building: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/></svg>,
+  user: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
+};
+
+const NAV = [
+  ['#come-funziona', 'Come funziona'],
+  ['#funzionalita', 'Funzionalità'],
+  ['#assistente-ai', 'Assistente AI'],
+  ['#per-chi', 'Per chi è'],
+];
+
+const FEATURES = [
+  { icon: I.inbox, title: 'Richieste in un unico posto', desc: 'Ferie, permessi, malattia e congedi con tipo, date e durata (giornata, mezza giornata o ore). Ogni richiesta ha uno stato chiaro.' },
+  { icon: I.check, title: 'Approvazione con un clic', desc: "L'amministratore vede le richieste in attesa e approva o rifiuta dalla dashboard, senza catene di email." },
+  { icon: I.calendar, title: 'Calendario del team', desc: 'Assenze approvate e in attesa sul calendario mensile, insieme a festività e chiusure aziendali.' },
+  { icon: I.wallet, title: 'Saldi aggiornati da soli', desc: "Ogni approvazione scala i giorni dal saldo del dipendente, per tipo di assenza e per anno." },
+  { icon: I.flag, title: 'Festività e chiusure', desc: "Festività nazionali italiane già incluse (Pasqua e Pasquetta comprese), chiusure aziendali con possibilità di deroga." },
+  { icon: I.chart, title: 'Statistiche ed export CSV', desc: 'Andamento per mese e per tipo di assenza, utilizzo delle ferie, esportazione delle richieste in CSV.' },
+  { icon: I.megaphone, title: 'Bacheca annunci', desc: 'Comunicazioni interne al team nello stesso strumento in cui si gestiscono le assenze.' },
+  { icon: I.users, title: 'Team e ruoli', desc: 'Inviti i colleghi con una password temporanea da cambiare al primo accesso; ruoli amministratore e dipendente.' },
+  { icon: I.shield, title: 'Dati separati per azienda', desc: 'Ogni organizzazione vede solo i propri dati. Password cifrate (bcrypt), sessione in cookie HttpOnly, limite ai tentativi di accesso.' },
+];
+
+const AI = [
+  { icon: I.spark, title: 'AI Insights', desc: 'Sulla dashboard amministratore: giorni con troppe assenze insieme, presenze della settimana, dipendenti con poche ferie residue.', needsKey: false },
+  { icon: I.tag, title: 'Suggerimento tipo di assenza', desc: 'Nel modulo di richiesta propone il tipo di assenza più adatto in base alle note scritte.', needsKey: true },
+  { icon: I.doc, title: 'Report mensile', desc: 'Nelle statistiche: un riepilogo in linguaggio naturale delle assenze del mese.', needsKey: true },
+];
+
+const AUDIENCE = [
+  { icon: I.building, kicker: 'PMI', title: 'Piccole e medie imprese', desc: 'Per chi oggi tiene ferie e permessi su fogli Excel, email o messaggi e vuole un unico registro affidabile.' },
+  { icon: I.users, kicker: 'Responsabili e HR', title: 'Chi approva', desc: 'Una coda di richieste da smaltire, il calendario per vedere chi manca e i saldi sempre allineati.' },
+  { icon: I.user, kicker: 'Dipendenti', title: 'Chi chiede', desc: 'Richiesta in pochi passaggi, stato sempre visibile, saldo residuo consultabile in autonomia.' },
+];
+
+const FAQ = [
+  { q: 'PowerLeave è già utilizzabile?', a: "Sì. L'applicazione è attiva: registri la tua azienda, diventi amministratore e puoi invitare il team subito." },
+  { q: 'Quanto costa?', a: 'PowerLeave è in fase beta aperta: registrandoti accedi gratuitamente a tutte le funzionalità.' },
+  { q: "Come funzionano le funzioni di intelligenza artificiale?", a: "Sono in beta. Suggerimento del tipo di assenza e report mensile si attivano solo se è configurata una chiave per un modello linguistico (LLM); senza chiave restano spente e il resto di PowerLeave funziona normalmente. AI Insights usa solo i dati di calendario e saldi." },
+  { q: 'Posso esportare i dati?', a: 'Sì: le richieste e le statistiche si esportano in CSV.' },
+  { q: 'Funziona da smartphone?', a: "Sì, l'interfaccia è responsive e si usa dal browser di computer, tablet e smartphone." },
+];
+
+const CAL = [
+  ['', ''], ['', ''], ['1', ''], ['2', ''], ['3', ''], ['4', ''], ['5', ''],
+  ['6', ''], ['7', ''], ['8', 'hol'], ['9', ''], ['10', ''], ['11', ''], ['12', ''],
+  ['13', ''], ['14', 'on'], ['15', 'on'], ['16', ''], ['17', ''], ['18', ''], ['19', ''],
+];
+
+function ProductPreview() {
+  return (
+    <div className="pl-preview" role="img" aria-label="Anteprima del flusso: richiesta di Mario in attesa, approvazione, giorni approvati nel calendario">
+      <div className="pl-preview-bar" aria-hidden="true">
+        <span /><span /><span />
+        <div className="pl-preview-label">ANTEPRIMA · DATI DI ESEMPIO</div>
+      </div>
+      <div className="pl-flow" aria-hidden="true">
+        <div className="pl-flow-card">
+          <div className="pl-flow-step">01 · Richiesta</div>
+          <div className="pl-flow-row"><span>Dipendente</span><strong>Mario Bianchi</strong></div>
+          <div className="pl-flow-row"><span>Tipo</span><strong>Ferie</strong></div>
+          <div className="pl-flow-row"><span>Periodo</span><strong>14 → 15 dic</strong></div>
+          <div className="pl-flow-row"><span>Stato</span><span className="pl-pill pl-pill-wait">In attesa</span></div>
+        </div>
+        <div className="pl-flow-card">
+          <div className="pl-flow-step">02 · Approvazione</div>
+          <div className="pl-flow-row"><span>Mario Bianchi · Ferie</span><strong>2 giorni</strong></div>
+          <div className="pl-flow-actions">
+            <span style={{ background: 'rgba(34,197,94,.16)', color: '#86EFAC' }}>Approva</span>
+            <span style={{ background: 'rgba(239,68,68,.12)', color: '#FCA5A5' }}>Rifiuta</span>
+          </div>
+          <div className="pl-flow-row" style={{ marginTop: 10 }}><span>Stato</span><span className="pl-pill pl-pill-ok">Approvata</span></div>
+        </div>
+        <div className="pl-flow-card">
+          <div className="pl-flow-step">03 · Calendario e saldi</div>
+          <div className="pl-cal">
+            {CAL.map(([d, c], i) => <span key={i} className={c}>{d}</span>)}
+          </div>
+          <div className="pl-flow-row" style={{ marginTop: 8 }}><span>Saldo ferie</span><strong>aggiornato</strong></div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function LandingPage() {
-  const [faqOpen, setFaqOpen] = useState(null);
-
-  const features = [
-    { 
-      icon: <svg width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>,
-      title: 'Dashboard in tempo reale',
-      desc: 'Chi è presente, chi è assente, saldi aggiornati. Tutto a colpo d\'occhio.'
-    },
-    { 
-      icon: <svg width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>,
-      title: 'Gestione multi-ruolo',
-      desc: 'Admin, manager e dipendenti con permessi separati e personalizzabili.'
-    },
-    { 
-      icon: <svg width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
-      title: 'Calendario condiviso',
-      desc: 'Visualizza le assenze del team su calendario mensile. Mai più sovrapposizioni.'
-    },
-    { 
-      icon: <svg width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>,
-      title: 'Tipi assenza personalizzabili',
-      desc: 'Ferie, permessi, malattia, maternità e molto altro. Configura come vuoi.'
-    },
-    { 
-      icon: <svg width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>,
-      title: 'Statistiche e report',
-      desc: 'Export CSV, grafici di utilizzo, trend annuali. Dati sempre a portata di mano.'
-    },
-    { 
-      icon: <svg width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
-      title: 'Sicurezza enterprise',
-      desc: 'JWT HttpOnly, bcrypt, rate limiting, GDPR compliant. I tuoi dati sono al sicuro.'
-    },
-  ];
-
-  const useCases = [
-    {
-      title: 'Piccole imprese, grandi risparmi',
-      audience: 'PMI 10-50 dipendenti',
-      desc: 'Dì addio ai fogli Excel. Tieni traccia di ferie, permessi e malattie di tutto il team da un\'unica dashboard.',
-      icon: '🏢'
-    },
-    {
-      title: 'Tutto sotto controllo, sempre',
-      audience: 'HR Manager',
-      desc: 'Approva o rifiuta richieste in un click. Visualizza chi è assente oggi e pianifica il lavoro senza sorprese.',
-      icon: '👔'
-    },
-    {
-      title: 'Richiedi ferie in 30 secondi',
-      audience: 'Dipendenti',
-      desc: 'Nessun modulo cartaceo, nessuna email. Richiedi, monitora lo stato e consulta i tuoi saldi direttamente dall\'app.',
-      icon: '🙋'
-    },
-  ];
-
-  const steps = [
-    { num: '1', title: 'Registra la tua azienda', desc: 'Crea l\'account admin in 60 secondi, aggiungi i tuoi dipendenti' },
-    { num: '2', title: 'Configura le regole', desc: 'Imposta i giorni di ferie, le chiusure aziendali, i tipi di assenza' },
-    { num: '3', title: 'Inizia a gestire', desc: 'I dipendenti fanno richiesta, tu approvi con un click' },
-  ];
-
-  const faqs = [
-    { q: 'È gratuito?', a: 'PowerLeave è attualmente in fase beta aperta. Registrati ora e accedi a tutte le funzionalità gratuitamente.' },
-    { q: 'Quanti dipendenti posso gestire?', a: 'Fino a 500 dipendenti per organizzazione. Per esigenze enterprise contattaci.' },
-    { q: 'I miei dati sono al sicuro?', a: 'Sì. I dati sono isolati per organizzazione (multi-tenancy), protetti con crittografia bcrypt e conformi al GDPR.' },
-    { q: 'Posso esportare i dati?', a: 'Sì, puoi esportare tutte le richieste in formato CSV in qualsiasi momento.' },
-    { q: 'Funziona su mobile?', a: 'PowerLeave è responsive e funziona su qualsiasi dispositivo — desktop, tablet e smartphone.' },
-  ];
-
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--background)', color: 'var(--foreground)' }}>
-      {/* Header */}
-      <header style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '16px 24px', borderBottom: '1px solid var(--border)',
-        background: 'var(--card)', position: 'sticky', top: 0, zIndex: 50,
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <RocketLogo size={36} />
-          <span style={{ fontWeight: 700, fontSize: '20px' }}>PowerLeave</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <ThemeToggle />
-          <Link to="/login" data-testid="nav-login" style={{
-            padding: '8px 16px', borderRadius: '8px', textDecoration: 'none',
-            color: 'var(--foreground)', border: '1px solid var(--border)',
-            fontSize: '14px', fontWeight: 500,
-          }}>Accedi</Link>
-          <Link to="/register" data-testid="nav-register" style={{
-            padding: '8px 16px', borderRadius: '8px', textDecoration: 'none',
-            color: 'white', background: 'var(--primary)',
-            fontSize: '14px', fontWeight: 500,
-          }}>Inizia Gratis</Link>
-        </div>
-      </header>
+    <div className="pl-brand">
+      <a href="#contenuto" className="pl-skip">Vai al contenuto</a>
+      <BrandHeader nav={NAV} />
 
-      {/* Hero Section */}
-      <section style={{
-        padding: '80px 24px 60px', textAlign: 'center', maxWidth: '900px', margin: '0 auto',
-      }}>
-        <div style={{
-          display: 'inline-block', padding: '6px 16px', borderRadius: '20px',
-          background: 'rgba(59, 130, 246, 0.1)', fontSize: '13px', fontWeight: 600,
-          marginBottom: '24px', color: 'var(--primary)', border: '1px solid rgba(59, 130, 246, 0.2)',
-        }}>
-          ✨ Gestione ferie semplificata per le PMI italiane
-        </div>
-        
-        <h1 style={{ fontSize: 'clamp(32px, 5vw, 56px)', fontWeight: 800, lineHeight: 1.1, marginBottom: '24px' }}>
-          Gestisci le ferie del tuo team{' '}
-          <span style={{ 
-            background: 'linear-gradient(135deg, var(--primary), #8B5CF6)', 
-            WebkitBackgroundClip: 'text', 
-            WebkitTextFillColor: 'transparent' 
-          }}>in 2 minuti</span>
-        </h1>
-        
-        <p style={{
-          fontSize: '18px', color: 'var(--muted-foreground)',
-          maxWidth: '650px', margin: '0 auto 40px', lineHeight: 1.7,
-        }}>
-          PowerLeave è il sistema di gestione assenze pensato per le PMI italiane. 
-          <strong style={{ color: 'var(--foreground)' }}> Semplice, veloce, conforme.</strong>
-        </p>
-        
-        <div style={{ display: 'flex', gap: '16px', justifyContent: 'center', flexWrap: 'wrap', marginBottom: '60px' }}>
-          <Link to="/register" data-testid="hero-cta-primary" style={{
-            padding: '16px 32px', borderRadius: '12px', textDecoration: 'none',
-            color: 'white', background: 'var(--primary)',
-            fontSize: '16px', fontWeight: 600, boxShadow: '0 4px 14px rgba(59, 130, 246, 0.4)',
-            transition: 'transform 0.2s, box-shadow 0.2s',
-          }}>Inizia Gratis</Link>
-          <Link to="/login" data-testid="hero-cta-secondary" style={{
-            padding: '16px 32px', borderRadius: '12px', textDecoration: 'none',
-            color: 'var(--foreground)', border: '2px solid var(--border)',
-            fontSize: '16px', fontWeight: 500, background: 'var(--card)',
-          }}>
-            Guarda la Demo
-          </Link>
-        </div>
-
-        {/* Dashboard Mockup */}
-        <div style={{
-          background: 'var(--card)', borderRadius: '16px', border: '1px solid var(--border)',
-          padding: '20px', boxShadow: '0 20px 40px rgba(0,0,0,0.15)', maxWidth: '800px', margin: '0 auto',
-        }}>
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-            <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#EF4444' }} />
-            <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#F59E0B' }} />
-            <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#22C55E' }} />
+      <main id="contenuto">
+        {/* HERO */}
+        <section className="pl-hero">
+          <div className="pl-glow" aria-hidden="true" />
+          <div className="pl-grid-bg" aria-hidden="true" />
+          <div className="pl-container">
+            <div className="pl-hero-inner">
+              <div className="pl-eyebrow"><span className="pl-dot" aria-hidden="true" />PowerLeave · Online e utilizzabile</div>
+              <h1 className="pl-h1">
+                Ferie e permessi senza fogli Excel <span className="pl-gradient-text">e senza inseguire approvazioni.</span>
+              </h1>
+              <p className="pl-lead">
+                Il dipendente fa la richiesta, il responsabile approva con un clic, calendario e saldi
+                si aggiornano da soli. Pensato per PMI e team italiani.
+              </p>
+              <div className="pl-hero-cta">
+                <Link to="/register" className="pl-btn pl-btn-primary" data-testid="hero-register">Registra la tua azienda</Link>
+                <Link to="/login" className="pl-btn pl-btn-outline" data-testid="hero-login">Accedi</Link>
+              </div>
+              <p className="pl-hero-note">Beta aperta e gratuita · nessuna installazione, funziona dal browser</p>
+            </div>
+            <ProductPreview />
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '200px 1fr', gap: '16px' }}>
-            {/* Sidebar */}
-            <div style={{ background: 'var(--muted)', borderRadius: '8px', padding: '12px' }}>
-              {['Dashboard', 'Calendario', 'Richieste', 'Team', 'Statistiche'].map((item, i) => (
-                <div key={i} style={{ 
-                  padding: '8px 12px', borderRadius: '6px', marginBottom: '4px', fontSize: '13px',
-                  background: i === 0 ? 'var(--primary)' : 'transparent',
-                  color: i === 0 ? 'white' : 'var(--muted-foreground)',
-                }}>{item}</div>
+        </section>
+
+        {/* PROBLEMA / SOLUZIONE */}
+        <section className="pl-section" aria-labelledby="problema">
+          <div className="pl-container">
+            <div className="pl-section-head">
+              <div className="pl-kicker">Il problema</div>
+              <h2 id="problema" className="pl-h2">Le assenze non dovrebbero richiedere tre strumenti diversi</h2>
+              <p className="pl-sub">Foglio condiviso, email per chiedere, messaggi per sollecitare: le informazioni si perdono e i saldi non tornano.</p>
+            </div>
+            <div className="pl-compare">
+              <div className="pl-card pl-before">
+                <div className="pl-tag">Senza PowerLeave</div>
+                <ul>
+                  <li>Richieste sparse tra email, chat e corridoio.</li>
+                  <li>Approvazioni da sollecitare una per una.</li>
+                  <li>Un foglio Excel da aggiornare a mano, spesso in ritardo.</li>
+                  <li>Saldi ricalcolati a fine anno, con sorprese.</li>
+                </ul>
+              </div>
+              <div className="pl-card pl-after">
+                <div className="pl-tag" style={{ color: '#93C5FD' }}>Con PowerLeave</div>
+                <ul>
+                  <li>Una richiesta, con tipo, date e note, sempre tracciata.</li>
+                  <li>Una coda di approvazione unica per il responsabile.</li>
+                  <li>Calendario del team aggiornato all'approvazione.</li>
+                  <li>Saldi scalati automaticamente, consultabili da tutti.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* COME FUNZIONA */}
+        <section id="come-funziona" className="pl-section pl-section-alt" aria-labelledby="come-funziona-t">
+          <div className="pl-container">
+            <div className="pl-section-head">
+              <div className="pl-kicker">Come funziona</div>
+              <h2 id="come-funziona-t" className="pl-h2">Richiesta → approvazione → calendario e saldi</h2>
+              <p className="pl-sub">Tre passaggi, sempre gli stessi, per ogni tipo di assenza.</p>
+            </div>
+            <ol className="pl-steps" style={{ listStyle: 'none' }}>
+              <li className="pl-card">
+                <div className="pl-step-num">01</div>
+                <h3>Richiesta</h3>
+                <p>Il dipendente sceglie tipo di assenza, date e durata e aggiunge una nota se serve.</p>
+              </li>
+              <li className="pl-card">
+                <div className="pl-step-num">02</div>
+                <h3>Approvazione</h3>
+                <p>Il responsabile trova la richiesta in dashboard e la approva o la rifiuta con un clic.</p>
+              </li>
+              <li className="pl-card">
+                <div className="pl-step-num">03</div>
+                <h3>Calendario e saldi</h3>
+                <p>L'assenza approvata compare nel calendario del team e i giorni vengono scalati dal saldo.</p>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        {/* FUNZIONALITA' */}
+        <section id="funzionalita" className="pl-section" aria-labelledby="funzionalita-t">
+          <div className="pl-container">
+            <div className="pl-section-head">
+              <div className="pl-kicker">Funzionalità</div>
+              <h2 id="funzionalita-t" className="pl-h2">Quello che serve per gestire le assenze, niente di più</h2>
+            </div>
+            <div className="pl-grid pl-grid-3">
+              {FEATURES.map((f) => (
+                <article key={f.title} className="pl-card">
+                  <div className="pl-icon" aria-hidden="true">{f.icon}</div>
+                  <h3>{f.title}</h3>
+                  <p>{f.desc}</p>
+                </article>
               ))}
             </div>
-            {/* Content */}
-            <div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '16px' }}>
-                {[
-                  { label: 'Approvate', value: '12', color: '#22C55E' },
-                  { label: 'In Attesa', value: '3', color: '#F59E0B' },
-                  { label: 'Staff', value: '8/8', color: '#3B82F6' },
-                  { label: 'Utilizzo', value: '45%', color: '#8B5CF6' },
-                ].map((stat, i) => (
-                  <div key={i} style={{ background: 'var(--muted)', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--muted-foreground)' }}>{stat.label}</div>
-                    <div style={{ fontSize: '20px', fontWeight: 700, color: stat.color }}>{stat.value}</div>
-                  </div>
-                ))}
-              </div>
-              <div style={{ background: 'var(--muted)', borderRadius: '8px', padding: '16px' }}>
-                <div style={{ fontSize: '13px', fontWeight: 600, marginBottom: '8px' }}>Richieste in Attesa</div>
-                {['Mario Bianchi — Ferie', 'Anna Verdi — Permesso'].map((req, i) => (
-                  <div key={i} style={{ 
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                    padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: '12px',
-                  }}>
-                    <span>{req}</span>
-                    <div style={{ display: 'flex', gap: '4px' }}>
-                      <span style={{ padding: '2px 8px', borderRadius: '4px', background: '#22C55E', color: 'white', fontSize: '10px' }}>Approva</span>
-                      <span style={{ padding: '2px 8px', borderRadius: '4px', background: '#EF4444', color: 'white', fontSize: '10px' }}>Rifiuta</span>
-                    </div>
-                  </div>
-                ))}
+          </div>
+        </section>
+
+        {/* ASSISTENTE AI */}
+        <section id="assistente-ai" className="pl-section pl-section-alt" aria-labelledby="ai-t">
+          <div className="pl-container">
+            <div className="pl-section-head">
+              <div className="pl-kicker" style={{ color: '#C4B5FD' }}>Assistente AI · Beta</div>
+              <h2 id="ai-t" className="pl-h2">Un assistente silenzioso, solo dove aiuta</h2>
+              <p className="pl-sub">Nessuna chat da imparare: tre funzioni integrate nelle schermate che usi già.</p>
+            </div>
+            <div className="pl-grid pl-grid-3">
+              {AI.map((f) => (
+                <article key={f.title} className="pl-card pl-ai-card">
+                  <div className="pl-icon" aria-hidden="true">{f.icon}</div>
+                  <h3>{f.title}<span className="pl-beta">BETA</span></h3>
+                  <p>{f.desc}</p>
+                  <p className="pl-tag" style={{ marginTop: 14 }}>
+                    {f.needsKey ? 'Richiede chiave LLM' : 'Calcolato dai dati, senza chiave LLM'}
+                  </p>
+                </article>
+              ))}
+            </div>
+            <p className="pl-note">
+              Le funzioni AI sono in beta. Suggerimento del tipo di assenza e report mensile
+              richiedono una chiave per un modello linguistico (LLM) configurata
+              dall'amministratore del servizio: senza chiave restano spente e il resto di
+              PowerLeave funziona normalmente. AI Insights è calcolato dai dati di calendario e
+              saldi e funziona anche senza chiave.
+            </p>
+          </div>
+        </section>
+
+        {/* PER CHI E' */}
+        <section id="per-chi" className="pl-section" aria-labelledby="per-chi-t">
+          <div className="pl-container">
+            <div className="pl-section-head">
+              <div className="pl-kicker">Per chi è</div>
+              <h2 id="per-chi-t" className="pl-h2">Per PMI e team che vogliono ordine, senza burocrazia</h2>
+            </div>
+            <div className="pl-grid pl-grid-3">
+              {AUDIENCE.map((a) => (
+                <article key={a.title} className="pl-card">
+                  <div className="pl-icon" aria-hidden="true">{a.icon}</div>
+                  <div className="pl-tag" style={{ marginTop: 16 }}>{a.kicker}</div>
+                  <h3 style={{ marginTop: 6 }}>{a.title}</h3>
+                  <p>{a.desc}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section className="pl-section pl-section-alt" aria-labelledby="faq-t">
+          <div className="pl-container">
+            <div className="pl-section-head">
+              <div className="pl-kicker">Domande frequenti</div>
+              <h2 id="faq-t" className="pl-h2">Prima di iniziare</h2>
+            </div>
+            <div className="pl-faq">
+              {FAQ.map((f) => (
+                <details key={f.q}>
+                  <summary>{f.q}</summary>
+                  <p>{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* CTA FINALE */}
+        <section className="pl-section" aria-labelledby="cta-t">
+          <div className="pl-container">
+            <div className="pl-cta">
+              <BrandLogo variant="mark" height={64} decorative style={{ margin: '0 auto 18px' }} />
+              <h2 id="cta-t" className="pl-h2" style={{ marginTop: 0 }}>Porta ferie e permessi del tuo team in un solo posto</h2>
+              <p className="pl-sub" style={{ maxWidth: 560, margin: '0 auto' }}>
+                Registra l'azienda, invita i colleghi e gestisci la prima richiesta oggi stesso.
+              </p>
+              <div className="pl-hero-cta">
+                <Link to="/register" className="pl-btn pl-btn-primary">Registra la tua azienda</Link>
+                <Link to="/login" className="pl-btn pl-btn-outline">Accedi</Link>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
-      {/* Social Proof */}
-      <section style={{ padding: '40px 24px', background: 'var(--muted)' }}>
-        <div style={{ 
-          maxWidth: '900px', margin: '0 auto', 
-          display: 'flex', justifyContent: 'center', gap: '48px', flexWrap: 'wrap',
-          textAlign: 'center',
-        }}>
-          {[
-            { value: '500+', label: 'Dipendenti gestibili' },
-            { value: '1 click', label: 'Per approvare' },
-            { value: '100%', label: 'GDPR Compliant' },
-          ].map((stat, i) => (
-            <div key={i}>
-              <div style={{ fontSize: '32px', fontWeight: 800, color: 'var(--primary)' }}>{stat.value}</div>
-              <div style={{ fontSize: '14px', color: 'var(--muted-foreground)' }}>{stat.label}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Use Cases */}
-      <section style={{ padding: '80px 24px' }}>
-        <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
-          <h2 style={{ textAlign: 'center', fontSize: '32px', fontWeight: 700, marginBottom: '16px' }}>
-            Per chi è PowerLeave?
-          </h2>
-          <p style={{ textAlign: 'center', color: 'var(--muted-foreground)', marginBottom: '48px', maxWidth: '600px', margin: '0 auto 48px' }}>
-            Che tu sia un imprenditore, un HR manager o un dipendente, PowerLeave semplifica la gestione delle assenze.
-          </p>
-          <div style={{
-            display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: '24px',
-          }}>
-            {useCases.map((uc, i) => (
-              <div key={i} style={{
-                padding: '32px 24px', borderRadius: '16px', background: 'var(--card)',
-                border: '1px solid var(--border)', textAlign: 'center',
-                transition: 'transform 0.2s, box-shadow 0.2s',
-              }}>
-                <div style={{ fontSize: '48px', marginBottom: '16px' }}>{uc.icon}</div>
-                <div style={{ fontSize: '12px', color: 'var(--primary)', fontWeight: 600, marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '1px' }}>{uc.audience}</div>
-                <h3 style={{ fontSize: '20px', fontWeight: 700, marginBottom: '12px' }}>{uc.title}</h3>
-                <p style={{ fontSize: '14px', color: 'var(--muted-foreground)', lineHeight: 1.6 }}>{uc.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Features */}
-      <section style={{ padding: '80px 24px', background: 'var(--muted)' }}>
-        <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
-          <h2 style={{ textAlign: 'center', fontSize: '32px', fontWeight: 700, marginBottom: '48px' }}>
-            Funzionalità Principali
-          </h2>
-          <div style={{
-            display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: '24px',
-          }}>
-            {features.map((f, i) => (
-              <div key={i} style={{
-                padding: '24px', borderRadius: '12px', background: 'var(--card)',
-                border: '1px solid var(--border)',
-              }}>
-                <div style={{ 
-                  width: '48px', height: '48px', borderRadius: '12px', 
-                  background: 'rgba(59, 130, 246, 0.1)', 
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  color: 'var(--primary)', marginBottom: '16px',
-                }}>
-                  {f.icon}
-                </div>
-                <h3 style={{ fontSize: '18px', fontWeight: 600, marginBottom: '8px' }}>{f.title}</h3>
-                <p style={{ fontSize: '14px', color: 'var(--muted-foreground)', lineHeight: 1.6 }}>{f.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* How it Works */}
-      <section style={{ padding: '80px 24px' }}>
-        <div style={{ maxWidth: '800px', margin: '0 auto' }}>
-          <h2 style={{ textAlign: 'center', fontSize: '32px', fontWeight: 700, marginBottom: '48px' }}>
-            Come Funziona
-          </h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
-            {steps.map((step, i) => (
-              <div key={i} style={{ display: 'flex', gap: '24px', alignItems: 'flex-start' }}>
-                <div style={{
-                  width: '48px', height: '48px', borderRadius: '50%', flexShrink: 0,
-                  background: 'var(--primary)', color: 'white',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: '20px', fontWeight: 700,
-                }}>
-                  {step.num}
-                </div>
-                <div>
-                  <h3 style={{ fontSize: '20px', fontWeight: 600, marginBottom: '8px' }}>{step.title}</h3>
-                  <p style={{ fontSize: '15px', color: 'var(--muted-foreground)', lineHeight: 1.6 }}>{step.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section style={{ padding: '80px 24px', background: 'var(--muted)' }}>
-        <div style={{ maxWidth: '700px', margin: '0 auto' }}>
-          <h2 style={{ textAlign: 'center', fontSize: '32px', fontWeight: 700, marginBottom: '48px' }}>
-            Domande Frequenti
-          </h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {faqs.map((faq, i) => (
-              <div key={i} style={{
-                background: 'var(--card)', borderRadius: '12px', border: '1px solid var(--border)',
-                overflow: 'hidden',
-              }}>
-                <button
-                  onClick={() => setFaqOpen(faqOpen === i ? null : i)}
-                  style={{
-                    width: '100%', padding: '20px 24px', border: 'none', background: 'transparent',
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                    cursor: 'pointer', textAlign: 'left',
-                  }}
-                >
-                  <span style={{ fontSize: '16px', fontWeight: 600, color: 'var(--foreground)' }}>{faq.q}</span>
-                  <span style={{ 
-                    fontSize: '20px', color: 'var(--muted-foreground)',
-                    transform: faqOpen === i ? 'rotate(45deg)' : 'rotate(0deg)',
-                    transition: 'transform 0.2s',
-                  }}>+</span>
-                </button>
-                {faqOpen === i && (
-                  <div style={{ padding: '0 24px 20px', color: 'var(--muted-foreground)', fontSize: '15px', lineHeight: 1.6 }}>
-                    {faq.a}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Final */}
-      <section style={{ padding: '80px 24px', textAlign: 'center' }}>
-        <h2 style={{ fontSize: '36px', fontWeight: 700, marginBottom: '16px' }}>
-          Pronto a semplificare la gestione ferie?
-        </h2>
-        <p style={{ color: 'var(--muted-foreground)', marginBottom: '32px', fontSize: '18px' }}>
-          Unisciti alle aziende che hanno già scelto PowerLeave
-        </p>
-        <Link to="/register" data-testid="cta-final" style={{
-          display: 'inline-block', padding: '18px 48px', borderRadius: '12px', textDecoration: 'none',
-          color: 'white', background: 'var(--primary)',
-          fontSize: '18px', fontWeight: 600, boxShadow: '0 4px 14px rgba(59, 130, 246, 0.4)',
-        }}>
-          Registrati Gratis
-        </Link>
-        <p style={{ marginTop: '16px', fontSize: '14px', color: 'var(--muted-foreground)' }}>
-          Nessuna carta di credito richiesta
-        </p>
-      </section>
-
-      {/* Footer */}
-      <footer style={{
-        padding: '48px 24px 32px', borderTop: '1px solid var(--border)',
-        background: 'var(--card)',
-      }}>
-        <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '32px', marginBottom: '32px' }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-                <RocketLogo size={32} />
-                <span style={{ fontWeight: 700, fontSize: '18px' }}>PowerLeave</span>
-              </div>
-              <p style={{ fontSize: '14px', color: 'var(--muted-foreground)', maxWidth: '300px' }}>
-                Gestione ferie e assenze semplificata per le PMI italiane.
+      {/* FOOTER */}
+      <footer className="pl-footer">
+        <div className="pl-container">
+          <div className="pl-footer-top">
+            <div style={{ maxWidth: 340 }}>
+              <BrandLogo variant="horizontal" tone="on-dark" height={36} />
+              <p style={{ marginTop: 16, fontSize: 14, lineHeight: 1.6, color: 'var(--pl-text-2)' }}>
+                Gestione di ferie, permessi e assenze per PMI e team italiani.
+              </p>
+              <p style={{ marginTop: 10, fontSize: 13, color: 'var(--pl-muted)' }}>
+                Prossimamente anche su powerleave.antherasystems.com.
               </p>
             </div>
-            <div style={{ display: 'flex', gap: '48px', flexWrap: 'wrap' }}>
+            <div className="pl-footer-cols">
               <div>
-                <div style={{ fontWeight: 600, marginBottom: '12px', fontSize: '14px' }}>Prodotto</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <Link to="/login" style={{ color: 'var(--muted-foreground)', textDecoration: 'none', fontSize: '14px' }}>Dashboard</Link>
-                  <Link to="/login" style={{ color: 'var(--muted-foreground)', textDecoration: 'none', fontSize: '14px' }}>Login</Link>
-                  <Link to="/register" style={{ color: 'var(--muted-foreground)', textDecoration: 'none', fontSize: '14px' }}>Registrati</Link>
+                <h4>Prodotto</h4>
+                <div className="pl-footer-links">
+                  <a href="#come-funziona">Come funziona</a>
+                  <a href="#funzionalita">Funzionalità</a>
+                  <a href="#assistente-ai">Assistente AI</a>
+                  <Link to="/login">Accedi</Link>
+                  <Link to="/register">Registrati</Link>
                 </div>
               </div>
               <div>
-                <div style={{ fontWeight: 600, marginBottom: '12px', fontSize: '14px' }}>Azienda</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <a href="https://antherasystems.com" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--muted-foreground)', textDecoration: 'none', fontSize: '14px' }}>Anthera Systems</a>
-                  <span style={{ color: 'var(--muted-foreground)', fontSize: '14px' }}>Privacy Policy</span>
-                  <span style={{ color: 'var(--muted-foreground)', fontSize: '14px' }}>Termini di Servizio</span>
+                <h4>Anthera Systems</h4>
+                <div className="pl-footer-links">
+                  <a href={ANTHERA_URL} target="_blank" rel="noopener noreferrer">www.antherasystems.com</a>
+                  <a href={`${ANTHERA_URL}/powerleave`} target="_blank" rel="noopener noreferrer">PowerLeave sul sito Anthera</a>
+                  <a href={`${ANTHERA_URL}/privacy`} target="_blank" rel="noopener noreferrer">Privacy</a>
+                  <a href={`${ANTHERA_URL}/terms`} target="_blank" rel="noopener noreferrer">Termini di servizio</a>
+                  <a href={`${ANTHERA_URL}/contact`} target="_blank" rel="noopener noreferrer">Contatti</a>
                 </div>
               </div>
             </div>
           </div>
-          <div style={{ borderTop: '1px solid var(--border)', paddingTop: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-            <div style={{ fontSize: '13px', color: 'var(--muted-foreground)' }}>
-              © {new Date().getFullYear()} PowerLeave by Anthera. Tutti i diritti riservati.
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '12px', color: 'var(--muted-foreground)' }}>Powered by</span>
-              <img 
-                src={ANTHERA_LOGO_URL} 
-                alt="Anthera" 
-                style={{ height: '20px', objectFit: 'contain' }} 
-              />
-            </div>
+          <div className="pl-footer-bottom">
+            <span>© {new Date().getFullYear()} Anthera Systems. PowerLeave è un prodotto Anthera Systems.</span>
+            <a href={ANTHERA_URL} target="_blank" rel="noopener noreferrer" className="pl-anthera-link">
+              <AntheraMark height={22} />
+              <span><strong>ANTHERA</strong> Systems</span>
+            </a>
           </div>
         </div>
       </footer>

@@ -15,6 +15,22 @@ SENDGRID_API_KEY = os.environ.get("SENDGRID_API_KEY")
 FROM_EMAIL = os.environ.get("SENDGRID_FROM_EMAIL", "noreply@powerleave.app")
 FROM_NAME = os.environ.get("SENDGRID_FROM_NAME", "PowerLeave")
 
+# URL pubblico del frontend (es. https://powerleave-web.onrender.com): usato per
+# il link di accesso e per il logo nelle email. Facoltativo.
+PUBLIC_APP_URL = os.environ.get("PUBLIC_APP_URL", "http://localhost:3000").rstrip("/")
+DEFAULT_LOGIN_URL = f"{PUBLIC_APP_URL}/#/login"
+
+
+def _brand_header(title: str, accent: str = "#2563EB") -> str:
+    """Testata email PowerLeave by Anthera: navy, logo PNG servito dall'app
+    (i client email non mostrano gli SVG), barra colorata di stato."""
+    return f"""
+            <div style="background: #0E1428; padding: 28px 30px 24px; border-radius: 12px 12px 0 0; text-align: center; border-bottom: 4px solid {accent};">
+                <img src="{PUBLIC_APP_URL}/brand/email-logo.png" alt="PowerLeave by Anthera" height="48" style="height: 48px; width: auto; display: inline-block;">
+                <h1 style="margin: 18px 0 0; color: #F1F5F9; font-size: 22px; font-weight: 600;">{title}</h1>
+            </div>"""
+
+
 # Check if email is enabled
 EMAIL_ENABLED = bool(SENDGRID_API_KEY)
 
@@ -67,7 +83,7 @@ def send_invite_email(
     user_name: str,
     temp_password: str,
     org_name: str,
-    login_url: str = "https://app.powerleave.app/login"
+    login_url: str = DEFAULT_LOGIN_URL
 ) -> bool:
     """
     Send invitation email with temporary password to new user.
@@ -87,16 +103,14 @@ def send_invite_email(
             .content {{ background: #f8fafc; padding: 30px; border: 1px solid #e2e8f0; border-top: none; }}
             .password-box {{ background: white; border: 2px dashed #3B82F6; padding: 20px; border-radius: 8px; text-align: center; margin: 20px 0; }}
             .password {{ font-size: 24px; font-weight: bold; color: #1e40af; letter-spacing: 2px; font-family: monospace; }}
-            .btn {{ display: inline-block; background: #3B82F6; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600; margin: 20px 0; }}
+            .btn {{ display: inline-block; background: #2563EB; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600; margin: 20px 0; }}
             .footer {{ text-align: center; padding: 20px; color: #64748b; font-size: 12px; }}
             .warning {{ background: #fef3c7; border-left: 4px solid #f59e0b; padding: 12px 16px; margin: 20px 0; font-size: 14px; }}
         </style>
     </head>
     <body>
         <div class="container">
-            <div class="header">
-                <h1 style="margin: 0;">🚀 Benvenuto in PowerLeave!</h1>
-            </div>
+{_brand_header("Benvenuto in PowerLeave")}
             <div class="content">
                 <p>Ciao <strong>{user_name}</strong>,</p>
                 <p>Sei stato invitato a far parte di <strong>{org_name}</strong> su PowerLeave, il sistema di gestione ferie e assenze.</p>
@@ -118,7 +132,7 @@ def send_invite_email(
                 <p>Buon lavoro!<br>Il team PowerLeave</p>
             </div>
             <div class="footer">
-                <p>PowerLeave - Workforce Intelligence</p>
+                <p>PowerLeave by Anthera Systems</p>
                 <p>Questa email è stata inviata automaticamente. Non rispondere a questo indirizzo.</p>
             </div>
         </div>
@@ -178,9 +192,7 @@ def send_leave_status_email(
     </head>
     <body>
         <div class="container">
-            <div class="header">
-                <h1 style="margin: 0;">Richiesta {status_text}</h1>
-            </div>
+{_brand_header("Richiesta " + ("approvata" if is_approved else "rifiutata"), status_color)}
             <div class="content">
                 <p>Ciao <strong>{user_name}</strong>,</p>
                 <p>La tua richiesta di <strong>{leave_type}</strong> è stata <strong style="color: {status_color}">{"approvata" if is_approved else "rifiutata"}</strong>.</p>
@@ -207,7 +219,7 @@ def send_leave_status_email(
                 <p>Saluti,<br>Il team PowerLeave</p>
             </div>
             <div class="footer">
-                <p>PowerLeave - Workforce Intelligence</p>
+                <p>PowerLeave by Anthera Systems</p>
             </div>
         </div>
     </body>
@@ -223,7 +235,7 @@ async def send_invite_email_background(
     user_name: str,
     temp_password: str,
     org_name: str,
-    login_url: str = "https://app.powerleave.app/login"
+    login_url: str = DEFAULT_LOGIN_URL
 ):
     """Background task wrapper for invite email."""
     send_invite_email(to_email, user_name, temp_password, org_name, login_url)

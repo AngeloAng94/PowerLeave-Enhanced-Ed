@@ -49,6 +49,8 @@ services:
         sync: false
       - key: REDIS_URL            # rate limit condiviso tra worker (opzionale)
         sync: false
+      - key: PUBLIC_APP_URL       # URL pubblico del frontend, per link e logo nelle email
+        sync: false
       # --- configurazione non segreta
       - key: WEB_CONCURRENCY      # worker Gunicorn: 2 stanno nei 512 MB del piano free
         value: "2"
