@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from '../components/Brand';
-import { AuthLayout, GoogleIcon } from '../components/BrandShell';
+import { AuthLayout, GoogleSignIn, useGoogleError } from '../components/BrandShell';
 
 export default function RegisterPage() {
   const { register, loginWithGoogle } = useAuth();
@@ -13,6 +13,7 @@ export default function RegisterPage() {
   const [orgName, setOrgName] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const googleError = useGoogleError();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -38,8 +39,8 @@ export default function RegisterPage() {
           <p>Diventi amministratore e inviti il tuo team</p>
         </div>
 
-        {error && (
-          <div data-testid="register-error" role="alert" className="pl-error">{error}</div>
+        {(error || googleError) && (
+          <div data-testid="register-error" role="alert" className="pl-error">{error || googleError}</div>
         )}
 
         <form onSubmit={handleSubmit}>
@@ -64,12 +65,7 @@ export default function RegisterPage() {
           </button>
         </form>
 
-        <div className="pl-divider">oppure</div>
-
-        <button data-testid="google-register" type="button" onClick={loginWithGoogle} className="pl-btn pl-btn-google pl-btn-block">
-          <GoogleIcon />
-          Registrati con Google
-        </button>
+        <GoogleSignIn testId="google-register" onClick={() => loginWithGoogle('register')} />
 
         <p className="pl-auth-alt">
           Hai già un account? <Link to="/login">Accedi</Link>

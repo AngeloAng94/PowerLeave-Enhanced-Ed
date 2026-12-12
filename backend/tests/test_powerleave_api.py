@@ -637,3 +637,20 @@ class TestHolidays:
             dates = self._global_holidays(admin_headers, year)
             assert len(dates) == 12, f"{year}: {len(dates)} festivita'"
             assert len(set(dates)) == 12, f"{year}: date duplicate"
+
+
+class TestAuthProviders:
+    """Metodi di accesso dichiarati dal backend (login classico sempre attivo)."""
+
+    def test_providers_endpoint(self):
+        resp = requests.get(f"{BASE_URL}/api/auth/providers")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["password"] is True
+        assert isinstance(data["google"], bool)
+        if not os.environ.get("GOOGLE_CLIENT_ID"):
+            assert data["google"] is False
+
+    def test_legacy_external_oauth_endpoint_removed(self):
+        resp = requests.post(f"{BASE_URL}/api/auth/session", json={"session_id": "x"})
+        assert resp.status_code in (404, 405)

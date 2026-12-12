@@ -23,7 +23,26 @@ def create_access_token(data: dict):
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
+SESSION_COOKIE = "session_token"
+SESSION_MAX_AGE = ACCESS_TOKEN_EXPIRE_DAYS * 24 * 3600
+
+
+def set_session_cookie(response, user_id: str) -> str:
+    """Sessione unica per tutti i metodi di accesso (email/password e Google):
+    stesso JWT, stesso cookie HttpOnly, stessa scadenza."""
+    token = create_access_token({"sub": user_id})
+    response.set_cookie(
+        key=SESSION_COOKIE, value=token,
+        httponly=True, secure=True, samesite="none",
+        max_age=SESSION_MAX_AGE,
+    )
+    return token
+
+
 def verify_password(plain_password, hashed_password):
+    # Gli account creati con Google non hanno password: nessun confronto possibile.
+    if not hashed_password:
+        return False
     return pwd_context.verify(plain_password, hashed_password)
 
 
@@ -62,18 +81,13 @@ async def get_current_user(
         if user_id is None:
             raise HTTPException(status_code=401, detail="Token non valido")
     except JWTError:
-        # Try session lookup (for OAuth)
-        session = await db.user_sessions.find_one({"session_id": token})
-        if session:
-            if session.get("expires_at") and session["expires_at"] < datetime.now(timezone.utc):
-                raise HTTPException(status_code=401, detail="Sessione scaduta")
-            user_id = session.get("user_id")
-        else:
-            raise HTTPException(status_code=401, detail="Token non valido")
+        raise HTTPException(status_code=401, detail="Token non valido")
 
     user = await db.users.find_one({"user_id": user_id}, {"_id": 0, "password_hash": 0})
     if user is None:
         raise HTTPException(status_code=401, detail="Utente non trovato")
+    if user.get("disabled"):
+        raise HTTPException(status_code=403, detail="Account disabilitato")
 
     return user
 
