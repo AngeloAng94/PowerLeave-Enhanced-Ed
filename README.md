@@ -261,7 +261,8 @@ personalizzati sono esclusi anche dai totali. Se il testo contiene una cifra
 diversa da quelle calcolate viene scartato e l'errore e' visibile.
 
 **Registro** (`ai_audit`): chi, quando, azienda, provider, modello, tipo, esito,
-token e costo stimato. Non contiene i testi e non viene cancellato in automatico.
+token e costo stimato. Non contiene i testi. Ogni voce viene cancellata in automatico
+dopo 12 mesi (365 giorni).
 Il costo e' quello comunicato da OpenRouter; con OpenAI e' stimato dal listino di
 `gpt-4o-mini`, per gli altri modelli risulta "non disponibile".
 

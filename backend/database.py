@@ -9,6 +9,9 @@ client = AsyncIOMotorClient(MONGO_URL)
 db = client[DB_NAME]
 
 
+AI_AUDIT_DAYS = 365  # registro IA: 12 mesi, poi MongoDB cancella le voci da solo
+
+
 async def create_indexes():
     await db.users.create_index("email", unique=True)
     await db.users.create_index("user_id", unique=True)
@@ -30,6 +33,7 @@ async def create_indexes():
     await db.closure_exceptions.create_index("org_id")
     await db.email_log.create_index([("org_id", 1), ("created_at", -1)])
     await db.ai_audit.create_index([("org_id", 1), ("created_at", -1)])
+    await db.ai_audit.create_index("created_at", expireAfterSeconds=AI_AUDIT_DAYS * 24 * 3600)
     await db.email_log.create_index("created_at", expireAfterSeconds=30 * 24 * 3600)
 
 
