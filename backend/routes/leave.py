@@ -144,10 +144,11 @@ async def delete_leave_type(type_id: str, current_user: dict = Depends(get_admin
 async def get_leave_requests(
     filter_status: Optional[str] = None,
     user_id: Optional[str] = None,
-    page: int = 1,
-    page_size: int = 50,
+    page: Optional[int] = None,
+    page_size: Optional[int] = None,
     current_user: dict = Depends(get_current_user)
 ):
+    """Richieste, dalla piu' recente: tutte. A pagine solo se richiesto."""
     org_id = current_user["org_id"]
     query = {"org_id": org_id}
 
@@ -159,9 +160,13 @@ async def get_leave_requests(
     if filter_status:
         query["status"] = filter_status
 
-    skip = (max(1, page) - 1) * page_size
-    requests = await db.leave_requests.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).to_list(page_size)
-    return requests
+    # L'id distingue le richieste create nello stesso istante, come quelle di una chiusura
+    # aziendale: senza, due pagine potrebbero ripeterne o saltarne una
+    cursor = db.leave_requests.find(query, {"_id": 0}).sort([("created_at", -1), ("id", 1)])
+    if page is None and page_size is None:
+        return await cursor.to_list(None)
+    size = page_size or 50
+    return await cursor.skip((max(1, page or 1) - 1) * size).to_list(size)
 
 
 @router.post("/leave-requests", response_model=LeaveRequestCreatedResponse)
