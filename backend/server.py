@@ -19,6 +19,7 @@ from rate_limit import limiter
 from routes.auth import router as auth_router
 from routes.google_auth import router as google_auth_router
 from routes.leave import router as leave_router
+from routes.balance_adjustments import router as balance_adjustments_router
 from routes.stats import router as stats_router
 from routes.calendar import router as calendar_router
 from routes.team import router as team_router
@@ -61,6 +62,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(google_auth_router)
 app.include_router(leave_router)
+app.include_router(balance_adjustments_router)
 app.include_router(stats_router)
 app.include_router(calendar_router)
 app.include_router(team_router)

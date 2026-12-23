@@ -167,6 +167,17 @@ La sezione **Statistiche** mostra:
 #### Tabella saldi team
 Vista completa dei saldi di tutti i dipendenti, suddivisi per tipo assenza.
 
+#### Correggere un saldo
+Serve, per esempio, se un dipendente aveva già fatto ferie prima di usare PowerLeave.
+
+1. Nella tabella clicca **"Correggi"** accanto al dipendente
+2. Scegli tipo di assenza, se togliere o aggiungere giorni, e quanti
+3. Scrivi il **motivo** (obbligatorio) e conferma
+
+Si corregge il saldo dell'anno in corso. Se il tipo prevede il riporto, la correzione di quest'anno conta anche nei giorni riportati al prossimo.
+
+Ogni correzione resta nel **Registro correzioni**, con autore, data, motivo e saldo prima e dopo. Non si può modificare né cancellare: per rimediare a un errore fai una correzione contraria. Il dipendente vede nella sua dashboard i giorni corretti, ma non il motivo.
+
 ### Export CSV
 
 Per esportare i dati:
@@ -262,7 +273,7 @@ Vai alla sezione **Impostazioni** dal menu laterale.
 | Problema | Soluzione |
 |----------|-----------|
 | Utente non riesce a loggarsi | Verifica email corretta, resetta password |
-| Saldi non corretti | Controlla richieste approvate, ricalcola |
+| Saldi non corretti | Controlla le richieste approvate, poi correggi da **Statistiche → Saldi per Dipendente** |
 | Richiesta non visibile | Verifica filtri, controlla org_id |
 | Export CSV vuoto | Verifica che ci siano dati nel range |
 
