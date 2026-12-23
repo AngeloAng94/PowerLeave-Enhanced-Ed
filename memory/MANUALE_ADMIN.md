@@ -72,6 +72,8 @@ La pagina Team mostra tutti i dipendenti con:
    - ✅ **Approva** — La richiesta viene approvata, il saldo decrementato
    - ❌ **Rifiuta** — La richiesta viene rifiutata, nessun impatto sui saldi
 
+I giorni si scalano dal saldo dell'**anno dell'assenza**, non da quello in cui approvi. Una richiesta dal 30/12 al 3/1 si divide: 2 giorni sull'anno che finisce, 3 su quello nuovo. I giorni dell'anno prossimo si vedono nei saldi da gennaio.
+
 ### Best practice
 
 - Controlla il calendario prima di approvare (sovrapposizioni?)

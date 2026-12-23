@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Optional, List
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends
@@ -19,19 +19,35 @@ from models import (
 router = APIRouter(prefix="/api", tags=["leave"])
 
 
-def _days_to_charge(leave_request: dict) -> float:
-    return leave_request["days"] * (leave_request.get("hours", 8) / 8)
+def _charges_by_year(leave_request: dict) -> List[dict]:
+    """Giorni da scalare per ogni anno solare toccato dall'assenza.
+
+    Giorni di calendario, estremi inclusi: dal 30/12 al 3/1 sono 2 giorni
+    sull'anno che finisce e 3 su quello nuovo.
+    """
+    # strptime come alla creazione, che accetta anche "2027-1-5"
+    start, end = (datetime.strptime(leave_request[k], "%Y-%m-%d").date() for k in ("start_date", "end_date"))
+    per_day = leave_request.get("hours", 8) / 8
+    charges = []
+    for year in range(start.year, end.year + 1):
+        first, last = max(start, date(year, 1, 1)), min(end, date(year, 12, 31))
+        charges.append({"year": year, "days": ((last - first).days + 1) * per_day})
+    return charges
 
 
-def _balance_charge(leave_request: dict) -> Optional[dict]:
-    """Giorni scalati dal saldo per questa richiesta e anno in cui sono stati scalati."""
-    if leave_request["status"] != "approved" or leave_request.get("is_closure_leave"):
-        return None  # le assenze create dalle chiusure aziendali non scalano il saldo
-    if leave_request.get("balance_charge"):
-        return leave_request["balance_charge"]
+def _recorded_charges(leave_request: dict) -> List[dict]:
+    """Giorni gia' scalati per questa richiesta, da restituire agli stessi anni."""
+    if leave_request["status"] != "approved":
+        return []
+    recorded = leave_request.get("balance_charge")
+    if recorded:
+        # Prima dell'addebito per anno era un solo {year, days}, sull'anno dell'approvazione
+        return recorded if isinstance(recorded, list) else [recorded]
+    if leave_request.get("is_closure_leave"):
+        return []  # le assenze create dalle chiusure aziendali non scalano il saldo
     # Approvata prima che l'addebito venisse registrato: era sull'anno dell'approvazione
     reviewed_at = leave_request.get("reviewed_at") or datetime.now(timezone.utc)
-    return {"year": reviewed_at.year, "days": _days_to_charge(leave_request)}
+    return [{"year": reviewed_at.year, "days": leave_request["days"] * (leave_request.get("hours", 8) / 8)}]
 
 
 async def _change_used_days(leave_request: dict, charge: dict, sign: int) -> None:
@@ -103,6 +119,14 @@ async def update_leave_type(type_id: str, data: dict, current_user: dict = Depen
         )
         if result.matched_count == 0:
             raise HTTPException(status_code=404, detail="Tipo di assenza non trovato")
+    if "days_per_year" in updates:
+        # I saldi degli anni futuri esistono solo per chi ha gia' ferie approvate: senza
+        # questo, a Capodanno avrebbero i giorni vecchi e quelli dei colleghi i nuovi
+        await db.leave_balances.update_many(
+            {"org_id": current_user["org_id"], "leave_type_id": type_id,
+             "year": {"$gt": datetime.now(timezone.utc).year}},
+            {"$set": {"total_days": updates["days_per_year"]}}
+        )
     return SuccessResponse()
 
 
@@ -226,9 +250,7 @@ async def review_leave_request(
     previous = leave_request["status"]
     if status != previous:
         now = datetime.now(timezone.utc)
-        charge = _balance_charge(leave_request)
-        if status == "approved":
-            charge = {"year": now.year, "days": _days_to_charge(leave_request)}
+        charges = _charges_by_year(leave_request) if status == "approved" else _recorded_charges(leave_request)
         # Il filtro sullo stato letto fa passare una sola di due approvazioni simultanee
         result = await db.leave_requests.update_one(
             {**scope, "status": previous},
@@ -236,12 +258,12 @@ async def review_leave_request(
                 "status": status,
                 "reviewed_by": current_user["user_id"],
                 "reviewed_at": now,
-                "balance_charge": charge if status == "approved" else None
+                "balance_charge": charges if status == "approved" else None
             }}
         )
         if result.matched_count == 0:
             raise HTTPException(status_code=409, detail="Richiesta appena modificata da un altro amministratore. Ricarica la pagina")
-        if charge:
+        for charge in charges:
             await _change_used_days(leave_request, charge, 1 if status == "approved" else -1)
 
     # Notifica solo se l'esito cambia e non a chi approva la propria richiesta

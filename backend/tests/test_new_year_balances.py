@@ -95,7 +95,7 @@ def test_stats_and_insights_also_create_balances(new_year, url):
 
 
 def test_first_approval_of_the_year_keeps_the_balance_complete(new_year):
-    add_request(new_year)
+    add_request(new_year, start_date=f"{NEW}-02-08", end_date=f"{NEW}-02-10")
     review("approved")
     row = next(r for r in as_mario().get("/api/leave-balances").json() if r["leave_type_id"] == "ferie")
     assert (row["total_days"], row["used_days"]) == (36, 3)
@@ -109,9 +109,9 @@ def test_incomplete_balance_from_old_approvals_is_repaired(new_year):
     assert (row["total_days"], row["used_days"]) == (36, 2)
 
 
-def test_current_behaviour_next_year_request_uses_year_of_approval(new_year, monkeypatch):
-    """Documenta il comportamento attuale: conta quando si approva, non quando si e' assenti."""
+def test_next_year_request_uses_year_of_absence(new_year, monkeypatch):
+    """Conta quando si e' assenti, non quando si approva."""
     set_today(monkeypatch, datetime(base.YEAR, 12, 23))
     add_request(new_year, start_date=f"{NEW}-02-08", end_date=f"{NEW}-02-10")
     review("approved")
-    assert used(new_year, base.YEAR) == 23 and new_balances(new_year) == []
+    assert used(new_year, base.YEAR) == 20 and used(new_year, NEW) == 3
