@@ -61,7 +61,7 @@ def db(monkeypatch):
         leave_balances=Collection({"user_id": "u_mario", "leave_type_id": "ferie",
                                    "year": datetime.now().year, "used_days": 0}),
         leave_types=Collection({"id": "t_a", "org_id": "org_a", "name": "Smart", "is_custom": True},
-                               {"id": "ferie", "org_id": None, "name": "Ferie"}),
+                               {"id": "ferie", "org_id": "org_a", "name": "Ferie"}),
         closure_exceptions=Collection({"id": "e1", **EMPLOYEE, "closure_id": "c1", "status": "pending"}),
     )
     monkeypatch.setattr(leave, "db", fake)

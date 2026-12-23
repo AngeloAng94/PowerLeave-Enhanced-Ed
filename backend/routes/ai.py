@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from typing import Optional, List
 from datetime import datetime, timezone
 
-from database import db
+from database import db, get_org_leave_types
 from auth import get_current_user
 from ai_service import (
     suggest_leave_type, 
@@ -56,7 +56,7 @@ async def api_suggest_leave_type(
         return SuggestLeaveTypeResponse(enabled=False, suggestion=None)
     
     # Get available leave types
-    leave_types = await db.leave_types.find({}).to_list(100)
+    leave_types = await get_org_leave_types(current_user["org_id"])
     leave_types_clean = [{"id": lt["id"], "name": lt["name"]} for lt in leave_types]
     
     suggestion = await suggest_leave_type(request.notes, leave_types_clean)

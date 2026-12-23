@@ -55,6 +55,7 @@ async def create_closure(data: dict, current_user: dict = Depends(get_admin_user
 
     # Auto-create leave requests if enabled
     if data.get("auto_leave"):
+        leave_type = await db.leave_types.find_one({"id": "ferie", "org_id": org_id}, {"_id": 0, "name": 1})
         users = await db.users.find(
             {"org_id": org_id},
             {"_id": 0, "user_id": 1, "name": 1}
@@ -71,7 +72,7 @@ async def create_closure(data: dict, current_user: dict = Depends(get_admin_user
                 "user_name": u["name"],
                 "org_id": org_id,
                 "leave_type_id": "ferie",
-                "leave_type_name": "Ferie",
+                "leave_type_name": (leave_type or {}).get("name", "Ferie"),
                 "start_date": start_date,
                 "end_date": end_date,
                 "days": days,

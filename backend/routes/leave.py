@@ -4,7 +4,7 @@ from typing import Optional, List
 
 from fastapi import APIRouter, HTTPException, Depends
 
-from database import db
+from database import db, get_org_leave_types
 from auth import get_current_user, get_admin_user
 from models import (
     LeaveRequestCreate, LeaveType, LeaveRequest, LeaveBalanceResponse,
@@ -14,14 +14,46 @@ from models import (
 router = APIRouter(prefix="/api", tags=["leave"])
 
 
+def _days_to_charge(leave_request: dict) -> float:
+    return leave_request["days"] * (leave_request.get("hours", 8) / 8)
+
+
+def _balance_charge(leave_request: dict) -> Optional[dict]:
+    """Giorni scalati dal saldo per questa richiesta e anno in cui sono stati scalati."""
+    if leave_request["status"] != "approved" or leave_request.get("is_closure_leave"):
+        return None  # le assenze create dalle chiusure aziendali non scalano il saldo
+    if leave_request.get("balance_charge"):
+        return leave_request["balance_charge"]
+    # Approvata prima che l'addebito venisse registrato: era sull'anno dell'approvazione
+    reviewed_at = leave_request.get("reviewed_at") or datetime.now(timezone.utc)
+    return {"year": reviewed_at.year, "days": _days_to_charge(leave_request)}
+
+
+async def _change_used_days(leave_request: dict, charge: dict, sign: int) -> None:
+    balance = {
+        "user_id": leave_request["user_id"],
+        "leave_type_id": leave_request["leave_type_id"],
+        "year": charge["year"],
+    }
+    leave_type = await db.leave_types.find_one(
+        {"id": leave_request["leave_type_id"], "org_id": leave_request["org_id"]}, {"_id": 0}
+    )
+    await db.leave_balances.update_one(
+        balance,
+        {
+            "$inc": {"used_days": sign * charge["days"]},
+            "$setOnInsert": {
+                "org_id": leave_request["org_id"],
+                "total_days": (leave_type or {}).get("days_per_year", 0),
+            },
+        },
+        upsert=sign > 0
+    )
+
+
 @router.get("/leave-types", response_model=List[LeaveType])
 async def get_leave_types(current_user: dict = Depends(get_current_user)):
-    org_id = current_user["org_id"]
-    types = await db.leave_types.find(
-        {"$or": [{"org_id": None}, {"org_id": org_id}]},
-        {"_id": 0}
-    ).to_list(100)
-    return types
+    return await get_org_leave_types(current_user["org_id"])
 
 
 @router.post("/leave-types", response_model=LeaveType)
@@ -50,9 +82,9 @@ async def update_leave_type(type_id: str, data: dict, current_user: dict = Depen
     if "days_per_year" in data:
         updates["days_per_year"] = data["days_per_year"]
     if updates:
-        # Tipi globali (org_id None) o della propria azienda, mai quelli di un'altra
+        # Solo la copia della propria azienda: lo stesso id esiste anche nelle altre
         result = await db.leave_types.update_one(
-            {"id": type_id, "org_id": {"$in": [None, current_user["org_id"]]}},
+            {"id": type_id, "org_id": current_user["org_id"]},
             {"$set": updates}
         )
         if result.matched_count == 0:
@@ -122,7 +154,7 @@ async def create_leave_request(data: LeaveRequestCreate, current_user: dict = De
         raise HTTPException(status_code=422, detail="Le date non possono essere oltre 2 anni nel futuro")
 
     leave_type = await db.leave_types.find_one(
-        {"id": data.leave_type_id, "$or": [{"org_id": None}, {"org_id": org_id}]},
+        {"id": data.leave_type_id, "org_id": org_id},
         {"_id": 0}
     )
     if not leave_type:
@@ -172,26 +204,26 @@ async def review_leave_request(request_id: str, data: dict, current_user: dict =
     if not leave_request:
         raise HTTPException(status_code=404, detail="Richiesta non trovata")
 
-    await db.leave_requests.update_one(
-        scope,
-        {"$set": {
-            "status": status,
-            "reviewed_by": current_user["user_id"],
-            "reviewed_at": datetime.now(timezone.utc)
-        }}
-    )
-
-    if status == "approved":
-        days_to_deduct = leave_request["days"] * (leave_request.get("hours", 8) / 8)
-        await db.leave_balances.update_one(
-            {
-                "user_id": leave_request["user_id"],
-                "leave_type_id": leave_request["leave_type_id"],
-                "year": datetime.now(timezone.utc).year
-            },
-            {"$inc": {"used_days": days_to_deduct}},
-            upsert=True
+    previous = leave_request["status"]
+    if status != previous:
+        now = datetime.now(timezone.utc)
+        charge = _balance_charge(leave_request)
+        if status == "approved":
+            charge = {"year": now.year, "days": _days_to_charge(leave_request)}
+        # Il filtro sullo stato letto fa passare una sola di due approvazioni simultanee
+        result = await db.leave_requests.update_one(
+            {**scope, "status": previous},
+            {"$set": {
+                "status": status,
+                "reviewed_by": current_user["user_id"],
+                "reviewed_at": now,
+                "balance_charge": charge if status == "approved" else None
+            }}
         )
+        if result.matched_count == 0:
+            raise HTTPException(status_code=409, detail="Richiesta appena modificata da un altro amministratore. Ricarica la pagina")
+        if charge:
+            await _change_used_days(leave_request, charge, 1 if status == "approved" else -1)
 
     return SuccessResponse()
 
@@ -226,7 +258,7 @@ async def get_leave_balances(
         {"user_id": {"$in": user_ids}}, {"_id": 0, "user_id": 1, "name": 1}
     )}
     types = {t["id"]: t async for t in db.leave_types.find(
-        {"id": {"$in": type_ids}}, {"_id": 0, "id": 1, "name": 1, "color": 1}
+        {"id": {"$in": type_ids}, "org_id": org_id}, {"_id": 0, "id": 1, "name": 1, "color": 1}
     )}
 
     for b in balances:
