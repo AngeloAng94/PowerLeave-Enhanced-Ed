@@ -6,6 +6,7 @@ Test unitari: route e migrazione vere, database finto in memoria.
 import asyncio
 import copy
 import os
+import re
 import sys
 import uuid
 from datetime import datetime, timezone
@@ -17,6 +18,7 @@ os.environ.setdefault("SECRET_KEY", "unit-test-secret-not-used")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest  # noqa: E402
+from pymongo.errors import BulkWriteError, DuplicateKeyError  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -25,6 +27,7 @@ import database  # noqa: E402
 import routes.ai as ai_routes  # noqa: E402
 import routes.auth as auth_routes  # noqa: E402
 import routes.leave as leave  # noqa: E402
+import routes.stats as stats_routes  # noqa: E402
 import seed  # noqa: E402
 from rate_limit import limiter  # noqa: E402
 
@@ -54,14 +57,20 @@ class Collection:
             self._add(d)
 
     def _add(self, doc):
-        self.docs.append({"_id": uuid.uuid4().hex, **doc})
+        doc = {"_id": uuid.uuid4().hex, **doc}
+        if any(d["_id"] == doc["_id"] for d in self.docs):
+            raise DuplicateKeyError("E11000")
+        self.docs.append(doc)
 
     def _find(self, flt):
         def ok(doc, key, want):
             if key == "$or":
                 return any(all(ok(doc, k, v) for k, v in alt.items()) for alt in want)
             if isinstance(want, dict):
-                return doc.get(key) in want["$in"]
+                if "$in" in want:
+                    return doc.get(key) in want["$in"]
+                return bool(re.match(want["$regex"], doc.get(key, ""))) if "$regex" in want else (
+                    want.get("$lte", "9") >= doc.get(key, "") >= want.get("$gte", ""))
             return doc.get(key) == want
         return [d for d in self.docs if all(ok(d, k, v) for k, v in flt.items())]
 
@@ -77,6 +86,19 @@ class Collection:
 
     async def insert_one(self, doc):
         self._add(doc)
+
+    async def insert_many(self, docs, ordered=True):
+        errors = []
+        for doc in docs:
+            try:
+                self._add(doc)
+            except DuplicateKeyError:
+                errors.append({"code": 11000})
+        if errors:
+            raise BulkWriteError({"writeErrors": errors})
+
+    async def count_documents(self, flt):
+        return len(self._find(flt))
 
     async def update_one(self, flt, update, upsert=False):
         found = self._find(flt)[:1]
@@ -101,11 +123,12 @@ def db(monkeypatch):
         users=Collection({"user_id": "u_mario", "org_id": "org_a", "name": "Mario", "email": "mario@example.com"}),
         leave_types=Collection(*global_types()),
         leave_requests=Collection(),
+        company_closures=Collection(),
         leave_balances=Collection(*[
             {"user_id": "u_mario", "org_id": "org_a", "leave_type_id": "ferie", "year": y,
              "total_days": 26, "used_days": 0} for y in (YEAR - 1, YEAR)]),
     )
-    for module in (database, seed, leave, auth_routes, ai_routes):
+    for module in (database, seed, leave, auth_routes, ai_routes, stats_routes):
         monkeypatch.setattr(module, "db", fake)
     return fake
 
@@ -113,7 +136,7 @@ def db(monkeypatch):
 def client(org_id="org_a", role="admin"):
     app = FastAPI()
     app.state.limiter = limiter
-    for module in (leave, auth_routes, ai_routes):
+    for module in (leave, auth_routes, ai_routes, stats_routes):
         app.include_router(module.router)
     user = {"user_id": f"{role}_{org_id}", "org_id": org_id, "role": role, "name": "Test"}
     app.dependency_overrides[auth.get_current_user] = lambda: user

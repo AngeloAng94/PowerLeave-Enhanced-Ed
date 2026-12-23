@@ -4,7 +4,9 @@ from typing import Optional, List
 
 from fastapi import APIRouter, HTTPException, Depends
 
-from database import db, get_org_leave_types
+from pymongo.errors import DuplicateKeyError
+
+from database import balance_id, db, ensure_org_balances, get_org_leave_types, init_leave_balances
 from auth import get_current_user, get_admin_user
 from models import (
     LeaveRequestCreate, LeaveType, LeaveRequest, LeaveBalanceResponse,
@@ -38,17 +40,23 @@ async def _change_used_days(leave_request: dict, charge: dict, sign: int) -> Non
     leave_type = await db.leave_types.find_one(
         {"id": leave_request["leave_type_id"], "org_id": leave_request["org_id"]}, {"_id": 0}
     )
-    await db.leave_balances.update_one(
-        balance,
-        {
-            "$inc": {"used_days": sign * charge["days"]},
-            "$setOnInsert": {
-                "org_id": leave_request["org_id"],
-                "total_days": (leave_type or {}).get("days_per_year", 0),
-            },
+    change = {"$inc": {"used_days": sign * charge["days"]}}
+    created = {
+        **change,
+        "$setOnInsert": {
+            "_id": balance_id(**balance),
+            "org_id": leave_request["org_id"],
+            "total_days": (leave_type or {}).get("days_per_year", 0),
         },
-        upsert=sign > 0
-    )
+    }
+    if sign < 0:
+        await db.leave_balances.update_one(balance, change)
+        return
+    try:
+        await db.leave_balances.update_one(balance, created, upsert=True)
+    except DuplicateKeyError:
+        # Saldo creato nello stesso istante da un'altra richiesta: ora esiste
+        await db.leave_balances.update_one(balance, change)
 
 
 @router.get("/leave-types", response_model=List[LeaveType])
@@ -240,11 +248,13 @@ async def get_leave_balances(
     skip = (max(1, page) - 1) * page_size
 
     if current_user.get("role") == "admin":
+        await ensure_org_balances(org_id, year)
         balances = await db.leave_balances.find(
             {"org_id": org_id, "year": year},
             {"_id": 0}
         ).skip(skip).to_list(page_size)
     else:
+        await init_leave_balances(current_user["user_id"], org_id, year)
         balances = await db.leave_balances.find(
             {"org_id": org_id, "user_id": current_user["user_id"], "year": year},
             {"_id": 0}
