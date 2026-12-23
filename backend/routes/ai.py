@@ -97,7 +97,7 @@ async def api_team_insights(
     balances = await db.leave_balances.find(
         {"org_id": org_id, "year": year},
         {"_id": 0}
-    ).to_list(500)
+    ).to_list(None)
     
     closures = await db.company_closures.find(
         {"$or": [{"org_id": org_id}, {"org_id": None}]},

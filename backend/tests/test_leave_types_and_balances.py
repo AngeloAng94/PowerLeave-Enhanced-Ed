@@ -42,6 +42,12 @@ class Cursor:
     def skip(self, n):
         return Cursor(self.docs[n:])
 
+    def sort(self, keys):
+        docs = self.docs
+        for key, direction in reversed(keys):
+            docs = sorted(docs, key=lambda d: d[key], reverse=direction < 0)
+        return Cursor(docs)
+
     async def to_list(self, n):
         return self.docs[:n]
 
