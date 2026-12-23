@@ -1,6 +1,6 @@
 import logging
 from motor.motor_asyncio import AsyncIOMotorClient
-from pymongo.errors import DuplicateKeyError
+from pymongo.errors import BulkWriteError, DuplicateKeyError
 from config import MONGO_URL, DB_NAME
 
 logger = logging.getLogger("powerleave")
@@ -59,20 +59,49 @@ async def get_org_leave_types(org_id: str) -> list:
     return types
 
 
+def balance_id(user_id: str, leave_type_id: str, year: int) -> str:
+    """_id fisso: MongoDB garantisce un solo saldo per utente, tipo e anno."""
+    return f"{user_id}:{leave_type_id}:{year}"
+
+
+async def _fill_balances(org_id: str, user_ids: list, year: int) -> None:
+    """Crea i saldi mancanti, senza toccare quelli esistenti. Sicura in parallelo."""
+    types = await get_org_leave_types(org_id)
+    days = {t["id"]: t["days_per_year"] for t in types}
+    present = set()
+    async for b in db.leave_balances.find({"user_id": {"$in": user_ids}, "year": year}):
+        present.add((b["user_id"], b["leave_type_id"]))
+        if "org_id" not in b:
+            # Creato in passato da un'approvazione senza saldo: aveva solo i giorni usati
+            await db.leave_balances.update_one(
+                {"_id": b["_id"]},
+                {"$set": {"org_id": org_id, "total_days": days.get(b["leave_type_id"], 0)}},
+            )
+    missing = [
+        {"_id": balance_id(user_id, type_id, year), "user_id": user_id, "org_id": org_id,
+         "leave_type_id": type_id, "year": year, "total_days": total, "used_days": 0}
+        for user_id in user_ids for type_id, total in days.items()
+        if (user_id, type_id) not in present
+    ]
+    if not missing:
+        return
+    try:
+        await db.leave_balances.insert_many(missing, ordered=False)
+    except BulkWriteError as exc:
+        # 11000: creato nello stesso istante da un'altra richiesta, va bene cosi'
+        if any(e["code"] != 11000 for e in exc.details["writeErrors"]):
+            raise
+
+
 async def init_leave_balances(user_id: str, org_id: str, year: int):
-    """Centralized helper to initialize leave balances for a new user.
-    Used by register, invite, and OAuth flows (resolves D08 duplication).
-    Per un'azienda nuova crea anche la sua copia dei tipi di assenza."""
-    leave_types = await get_org_leave_types(org_id)
-    for lt in leave_types:
-        existing = await db.leave_balances.find_one({
-            "user_id": user_id, "org_id": org_id,
-            "leave_type_id": lt["id"], "year": year
-        })
-        if not existing:
-            await db.leave_balances.insert_one({
-                "user_id": user_id, "org_id": org_id,
-                "leave_type_id": lt["id"], "year": year,
-                "total_days": lt["days_per_year"],
-                "used_days": 0
-            })
+    """Saldi di un utente per l'anno, creati se mancano. Usata da registrazione,
+    invito, Google e lettura del proprio saldo. Per un'azienda nuova crea anche
+    la sua copia dei tipi di assenza."""
+    await _fill_balances(org_id, [user_id], year)
+
+
+async def ensure_org_balances(org_id: str, year: int):
+    """Come init_leave_balances per tutta l'azienda: a inizio anno i saldi nascono
+    alla prima lettura, con i giorni annui dei tipi di assenza dell'azienda."""
+    users = await db.users.find({"org_id": org_id}, {"_id": 0, "user_id": 1}).to_list(None)
+    await _fill_balances(org_id, [u["user_id"] for u in users], year)

@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
 
-from database import db
+from database import db, ensure_org_balances
 from auth import get_current_user
 from models import StatsResponse
 
@@ -38,6 +38,7 @@ async def get_stats(current_user: dict = Depends(get_current_user)):
     available_staff = total_staff - on_leave
 
     # Calculate utilization rate
+    await ensure_org_balances(org_id, year)
     balances = await db.leave_balances.find(
         {"org_id": org_id, "year": year},
         {"_id": 0}

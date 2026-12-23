@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from typing import Optional, List
 from datetime import datetime, timezone
 
-from database import db, get_org_leave_types
+from database import db, ensure_org_balances, get_org_leave_types
 from auth import get_current_user
 from ai_service import (
     suggest_leave_type, 
@@ -93,6 +93,7 @@ async def api_team_insights(
     ).to_list(1000)
     
     year = datetime.now(timezone.utc).year
+    await ensure_org_balances(org_id, year)
     balances = await db.leave_balances.find(
         {"org_id": org_id, "year": year},
         {"_id": 0}
