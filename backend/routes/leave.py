@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional, List
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends
 
 from pymongo.errors import DuplicateKeyError
 
@@ -10,9 +10,10 @@ from database import (
     balance_id, db, ensure_org_balances, get_org_leave_types, include_carried_days, init_leave_balances
 )
 from auth import get_current_user, get_admin_user
+from email_service import can_email, notify_new_request, notify_review
 from models import (
     LeaveRequestCreate, LeaveType, LeaveRequest, LeaveBalanceResponse,
-    SuccessResponse, LeaveRequestCreatedResponse
+    SuccessResponse, LeaveRequestCreatedResponse, ReviewResponse
 )
 
 router = APIRouter(prefix="/api", tags=["leave"])
@@ -140,7 +141,9 @@ async def get_leave_requests(
 
 
 @router.post("/leave-requests", response_model=LeaveRequestCreatedResponse)
-async def create_leave_request(data: LeaveRequestCreate, current_user: dict = Depends(get_current_user)):
+async def create_leave_request(
+    data: LeaveRequestCreate, background: BackgroundTasks, current_user: dict = Depends(get_current_user)
+):
     org_id = current_user["org_id"]
     user_id = current_user["user_id"]
 
@@ -201,12 +204,15 @@ async def create_leave_request(data: LeaveRequestCreate, current_user: dict = De
         "created_at": datetime.now(timezone.utc),
     }
     await db.leave_requests.insert_one(leave_request)
+    background.add_task(notify_new_request, leave_request)
 
     return LeaveRequestCreatedResponse(success=True, request_id=request_id)
 
 
-@router.put("/leave-requests/{request_id}/review", response_model=SuccessResponse)
-async def review_leave_request(request_id: str, data: dict, current_user: dict = Depends(get_admin_user)):
+@router.put("/leave-requests/{request_id}/review", response_model=ReviewResponse)
+async def review_leave_request(
+    request_id: str, data: dict, background: BackgroundTasks, current_user: dict = Depends(get_admin_user)
+):
     status = data.get("status")
     if status not in ["approved", "rejected"]:
         raise HTTPException(status_code=400, detail="Stato non valido")
@@ -238,7 +244,15 @@ async def review_leave_request(request_id: str, data: dict, current_user: dict =
         if charge:
             await _change_used_days(leave_request, charge, 1 if status == "approved" else -1)
 
-    return SuccessResponse()
+    # Notifica solo se l'esito cambia e non a chi approva la propria richiesta
+    email_queued = False
+    if status != leave_request["status"] and leave_request["user_id"] != current_user["user_id"]:
+        employee = await db.users.find_one({"user_id": leave_request["user_id"]}, {"_id": 0, "email": 1})
+        if employee and can_email(employee["email"]):
+            background.add_task(notify_review, leave_request, employee["email"], status, current_user["name"])
+            email_queued = True
+
+    return ReviewResponse(email_queued=email_queued)
 
 
 @router.get("/leave-balances", response_model=List[LeaveBalanceResponse])

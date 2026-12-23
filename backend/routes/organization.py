@@ -1,8 +1,11 @@
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, HTTPException, Depends
 
 from database import db
 from auth import get_current_user, get_admin_user
-from models import Organization, OrgSettings, SuccessResponse
+import email_service
+from models import EmailStatusResponse, Organization, OrgSettings, SuccessResponse
 
 router = APIRouter(prefix="/api", tags=["organization"])
 
@@ -65,3 +68,23 @@ async def update_rules(data: dict, current_user: dict = Depends(get_admin_user))
         upsert=True
     )
     return SuccessResponse()
+
+
+@router.get("/settings/email", response_model=EmailStatusResponse)
+async def get_email_status(current_user: dict = Depends(get_admin_user)):
+    """Stato dell'invio email per l'admin: mai la chiave, solo cosa manca e gli ultimi esiti."""
+    org_id = current_user["org_id"]
+    recent = await db.email_log.find({"org_id": org_id}, {"_id": 0}).sort("created_at", -1).to_list(10)
+    for entry in recent:
+        entry["error"] = email_service.ERROR_MESSAGES.get(entry.get("error"))
+    failures = await db.email_log.count_documents({
+        "org_id": org_id, "status": "failed",
+        "created_at": {"$gte": datetime.now(timezone.utc) - timedelta(hours=24)},
+    })
+    return {
+        "configured": email_service.is_configured(),
+        "missing": email_service.missing_config(),
+        "sender": email_service.sender()[1] or None,
+        "failures_24h": failures,
+        "recent": recent,
+    }

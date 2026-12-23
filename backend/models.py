@@ -186,6 +186,30 @@ class InviteResponse(BaseModel):
     user_id: str
     message: str
     temp_password: str
+    email_status: str  # "sent" | "failed" | "disabled"
+    email_error: Optional[str] = None
+
+
+class ReviewResponse(BaseModel):
+    success: bool = True
+    # True: notifica al dipendente in invio (esito in Impostazioni > Email); False: nessuna email
+    email_queued: bool = False
+
+
+class EmailLogEntry(BaseModel):
+    kind: str
+    recipient: str
+    status: str
+    error: Optional[str] = None
+    created_at: Any
+
+
+class EmailStatusResponse(BaseModel):
+    configured: bool
+    missing: List[str] = []
+    sender: Optional[str] = None
+    failures_24h: int = 0
+    recent: List[EmailLogEntry] = []
 
 
 class ChangePasswordRequest(BaseModel):
