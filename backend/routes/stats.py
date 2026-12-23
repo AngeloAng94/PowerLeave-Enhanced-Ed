@@ -42,7 +42,7 @@ async def get_stats(current_user: dict = Depends(get_current_user)):
     balances = await db.leave_balances.find(
         {"org_id": org_id, "year": year},
         {"_id": 0}
-    ).to_list(1000)
+    ).to_list(None)
 
     total_available = sum(b.get("total_days", 0) for b in include_carried_days(balances))
     total_used = sum(b.get("used_days", 0) for b in balances)

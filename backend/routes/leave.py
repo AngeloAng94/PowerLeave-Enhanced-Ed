@@ -279,27 +279,29 @@ async def review_leave_request(
 
 @router.get("/leave-balances", response_model=List[LeaveBalanceResponse])
 async def get_leave_balances(
-    page: int = 1,
-    page_size: int = 50,
+    page: Optional[int] = None,
+    page_size: Optional[int] = None,
     current_user: dict = Depends(get_current_user)
 ):
+    """Saldi dell'anno: per un admin quelli di tutta l'azienda. A pagine solo se richiesto."""
     org_id = current_user["org_id"]
     year = datetime.now(timezone.utc).year
-
-    skip = (max(1, page) - 1) * page_size
+    query = {"org_id": org_id, "year": year}
 
     if current_user.get("role") == "admin":
         await ensure_org_balances(org_id, year)
-        balances = await db.leave_balances.find(
-            {"org_id": org_id, "year": year},
-            {"_id": 0}
-        ).skip(skip).to_list(page_size)
     else:
+        query["user_id"] = current_user["user_id"]
         await init_leave_balances(current_user["user_id"], org_id, year)
-        balances = await db.leave_balances.find(
-            {"org_id": org_id, "user_id": current_user["user_id"], "year": year},
-            {"_id": 0}
-        ).skip(skip).to_list(page_size)
+
+    cursor = db.leave_balances.find(query, {"_id": 0})
+    if page is None and page_size is None:
+        balances = await cursor.to_list(None)
+    else:
+        size = page_size or 50
+        # Ordine fisso: senza, due pagine potrebbero ripetere o saltare un saldo
+        cursor = cursor.sort([("user_id", 1), ("leave_type_id", 1)]).skip((max(1, page or 1) - 1) * size)
+        balances = await cursor.to_list(size)
 
     # Enrich with user and type info
     user_ids = list(set(b["user_id"] for b in balances))

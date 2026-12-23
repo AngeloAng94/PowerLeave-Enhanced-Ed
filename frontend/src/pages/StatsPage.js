@@ -107,6 +107,7 @@ export default function StatsPage() {
     if (!userBalances[b.user_id]) userBalances[b.user_id] = { name: b.user_name || b.user_id, types: [] };
     userBalances[b.user_id].types.push(b);
   });
+  const teamBalances = Object.values(userBalances).sort((a, b) => a.name.localeCompare(b.name, 'it'));
 
   const COLORS = ['#22C55E', '#3B82F6', '#EF4444', '#A855F7', '#F59E0B', '#EC4899'];
 
@@ -260,7 +261,7 @@ export default function StatsPage() {
               </tr>
             </thead>
             <tbody>
-              {Object.values(userBalances).map((ub, i) => (
+              {teamBalances.map((ub, i) => (
                 <tr key={i}>
                   <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', fontWeight: 500, color: 'var(--foreground)' }}>{ub.name}</td>
                   {leaveTypes.map(t => {
