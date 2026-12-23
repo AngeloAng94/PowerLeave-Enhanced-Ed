@@ -16,6 +16,7 @@ os.environ.setdefault("SECRET_KEY", "unit-test-secret-not-used")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from datetime import datetime, timedelta  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
 
 import httpx  # noqa: E402
 import pytest  # noqa: E402
@@ -85,7 +86,8 @@ class Collection:
                 d.update(update.get("$set", {}))
                 for k, n in update.get("$inc", {}).items():
                     d[k] = d.get(k, 0) + n
-                return
+                return SimpleNamespace(matched_count=1)
+        return SimpleNamespace(matched_count=0)
 
     async def count_documents(self, flt):
         return sum(self._match(d, flt) for d in self.docs)
@@ -95,7 +97,7 @@ class FakeDB:
     def __init__(self):
         self.users = Collection([ADMIN, ADMIN2, USER, OTHER_ORG_ADMIN])
         self.organizations = Collection([{"org_id": "org_1", "name": "Rossi & Figli <srl>"}])
-        self.leave_types = Collection([{"id": "ferie", "name": "Ferie", "org_id": None}])
+        self.leave_types = Collection([{"id": "ferie", "name": "Ferie", "org_id": "org_1"}])
         self.leave_requests = Collection()
         self.leave_balances = Collection([{"user_id": "u_mario", "leave_type_id": "ferie",
                                            "year": datetime.now().year, "used_days": 0}])
