@@ -27,6 +27,7 @@ async def create_indexes():
     await db.announcements.create_index("org_id")
     await db.closure_exceptions.create_index("org_id")
     await db.email_log.create_index([("org_id", 1), ("created_at", -1)])
+    await db.ai_audit.create_index([("org_id", 1), ("created_at", -1)])
     await db.email_log.create_index("created_at", expireAfterSeconds=30 * 24 * 3600)
 
 

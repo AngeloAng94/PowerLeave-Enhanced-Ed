@@ -1,171 +1,97 @@
-"""
-PowerLeave AI Service
-Provides AI-powered features using OpenAI GPT-4o-mini via litellm.
-If OPENAI_API_KEY is not configured, features are disabled silently.
+"""Insight, suggerimenti e riepilogo mensile.
+
+Insight del team e suggerimento del tipo di assenza sono regole e calcoli locali: non
+usano l'IA e non inviano nulla. Solo il riepilogo mensile chiede un testo al modello,
+passandogli esclusivamente i totali calcolati qui.
 """
 
-import os
-import json
-import logging
+import re
 from datetime import datetime, timezone, timedelta
-from typing import Optional, Dict, Any, List
+from typing import Any, Dict, List, Optional
 
-logger = logging.getLogger(__name__)
+MONTHS = ["", "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
+          "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"]
 
-# Funzioni LLM attive solo con una chiave OpenAI
-OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
-AI_ENABLED = bool(OPENAI_API_KEY)
+# Soli tipi ammessi nel riepilogo. Malattia, maternita' e tipi personalizzati (che potrebbero
+# rivelare condizioni di salute) restano fuori, anche dai totali da cui si potrebbero dedurre.
+REPORT_TYPES = {"ferie": "ferie", "permesso": "permessi"}
 
-if AI_ENABLED:
-    try:
-        import litellm
-        logger.info("AI service initialized with litellm")
-    except ImportError:
-        AI_ENABLED = False
-        logger.warning("litellm not installed - AI features disabled")
-else:
-    logger.info("OPENAI_API_KEY not configured - AI features disabled")
+SUGGESTION_WORDS = [  # in ordine di priorita': la prima parola trovata decide
+    ("maternita", ("maternità", "maternita", "paternità", "paternita", "gravidanza", "parto", "congedo parentale")),
+    ("malattia", ("malattia", "malato", "malata", "febbre", "influenza", "ricovero", "infortunio")),
+    ("permesso", ("permesso", "visita", "medico", "dentista", "esame", "commissione", "banca", "notaio", "scuola")),
+    ("ferie", ("ferie", "vacanza", "vacanze", "viaggio", "mare", "montagna", "weekend", "ponte")),
+]
 
 
-async def _call_llm(system_message: str, user_message: str) -> Optional[str]:
-    """Helper to call LLM via litellm."""
-    if not AI_ENABLED:
-        return None
-    try:
-        import litellm
-        response = await litellm.acompletion(
-            model="gpt-4o-mini",
-            api_key=OPENAI_API_KEY,
-            messages=[
-                {"role": "system", "content": system_message},
-                {"role": "user", "content": user_message}
-            ],
-            max_tokens=500,
-            temperature=0.7
-        )
-        return response.choices[0].message.content
-    except Exception as e:
-        logger.error(f"LLM call error: {str(e)}")
-        return None
+def suggest_leave_type(notes: str, leave_types: List[Dict]) -> Optional[Dict[str, Any]]:
+    """Suggerisce un tipo dalle parole delle note. Regole locali: le note non lasciano il server."""
+    text = notes.lower()
+
+    def contains(word: str) -> bool:
+        return re.search(rf"\b{re.escape(word)}\b", text) is not None
+
+    by_id = {t["id"]: t for t in leave_types}
+    for t in leave_types:  # il nome dato dall'azienda vince su tutto
+        if contains(t["name"].lower()):
+            return {"suggested_type_id": t["id"], "suggested_type_name": t["name"], "word": t["name"].lower()}
+    for type_id, words in SUGGESTION_WORDS:
+        word = next((w for w in words if contains(w)), None)
+        if word and type_id in by_id:
+            return {"suggested_type_id": type_id, "suggested_type_name": by_id[type_id]["name"], "word": word}
+    return None
 
 
-async def suggest_leave_type(notes: str, leave_types: List[Dict]) -> Optional[Dict[str, Any]]:
-    """
-    Analyze user notes and suggest the most appropriate leave type.
-    Returns dict with suggested_type, confidence, reason.
-    """
-    if not AI_ENABLED or not notes or len(notes.strip()) < 3:
-        return None
-    
-    try:
-        types_list = ", ".join([t.get("name", t.get("id")) for t in leave_types])
-        
-        system_message = """Sei un assistente HR italiano. Analizza le note di una richiesta di assenza e suggerisci il tipo più appropriato.
-Rispondi SOLO in formato JSON con questa struttura esatta:
-{"tipo": "nome_tipo", "confidence": 0.0-1.0, "motivo": "breve spiegazione"}
-Non aggiungere altro testo."""
-        
-        user_message = f"""Tipi di assenza disponibili: {types_list}
+def monthly_numbers(requests: List[Dict], balances: List[Dict]) -> Dict[str, Any]:
+    """I numeri del riepilogo, calcolati dal codice: solo totali, nessun nome."""
+    rows = [r for r in requests if r.get("leave_type_id") in REPORT_TYPES]
 
-Note dell'utente: "{notes}"
+    def days(items):
+        total = sum(r["days"] * r.get("hours", 8) / 8 for r in items)
+        return int(total) if total == int(total) else round(total, 2)
 
-Quale tipo di assenza è più appropriato?"""
-        
-        response = await _call_llm(system_message, user_message)
-        if not response:
-            return None
-        
-        # Parse JSON response
-        response_text = response.strip()
-        if response_text.startswith("```"):
-            response_text = response_text.split("```")[1]
-            if response_text.startswith("json"):
-                response_text = response_text[4:]
-        response_text = response_text.strip()
-        
-        result = json.loads(response_text)
-        
-        # Map back to leave type ID
-        suggested_name = result.get("tipo", "").lower()
-        suggested_type = None
-        for lt in leave_types:
-            if lt.get("name", "").lower() == suggested_name or lt.get("id", "").lower() == suggested_name:
-                suggested_type = lt
-                break
-        
-        if not suggested_type:
-            for lt in leave_types:
-                if lt.get("name", "").lower() in suggested_name or suggested_name in lt.get("name", "").lower():
-                    suggested_type = lt
-                    break
-        
-        if suggested_type:
-            return {
-                "suggested_type_id": suggested_type.get("id"),
-                "suggested_type_name": suggested_type.get("name"),
-                "confidence": min(1.0, max(0.0, float(result.get("confidence", 0.7)))),
-                "reason": result.get("motivo", "Basato sull'analisi delle note")
-            }
-        
-        return None
-        
-    except Exception as e:
-        logger.error(f"AI suggest_leave_type error: {str(e)}")
-        return None
+    approved = [r for r in rows if r["status"] == "approved"]
+    vacation = [b for b in balances if b["leave_type_id"] == "ferie"]
+    available = sum(b["total_days"] for b in vacation)
+    numbers = {
+        "richieste": len(rows),
+        "approvate": len(approved),
+        "in_attesa": sum(r["status"] == "pending" for r in rows),
+        "rifiutate": sum(r["status"] == "rejected" for r in rows),
+        "giorni_ferie_approvati": days([r for r in approved if r["leave_type_id"] == "ferie"]),
+        "giorni_permesso_approvati": days([r for r in approved if r["leave_type_id"] == "permesso"]),
+    }
+    if available > 0:  # senza saldi la percentuale non esiste: meglio tacerla che dire 0
+        numbers["ferie_usate_nell_anno_percentuale"] = round(sum(b["used_days"] for b in vacation) / available * 100)
+    return numbers
 
 
-async def generate_monthly_report(
-    year: int, 
-    month: int, 
-    stats: Dict[str, Any],
-    requests: List[Dict],
-    org_name: str = "L'azienda"
-) -> Optional[str]:
-    """
-    Generate a narrative monthly report using AI.
-    Returns a paragraph summarizing the month's leave activity.
-    """
-    if not AI_ENABLED:
-        return None
-    
-    try:
-        total_requests = len(requests)
-        approved = len([r for r in requests if r.get("status") == "approved"])
-        pending = len([r for r in requests if r.get("status") == "pending"])
-        rejected = len([r for r in requests if r.get("status") == "rejected"])
-        
-        type_counts = {}
-        total_days = 0
-        for r in requests:
-            lt = r.get("leave_type_name", "Altro")
-            type_counts[lt] = type_counts.get(lt, 0) + 1
-            if r.get("status") == "approved":
-                total_days += r.get("days", 0)
-        
-        types_summary = ", ".join([f"{count} {tipo}" for tipo, count in type_counts.items()])
-        
-        month_names = ["", "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
-                       "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"]
-        month_name = month_names[month] if 1 <= month <= 12 else str(month)
-        
-        system_message = """Sei un analista HR italiano. Scrivi un breve paragrafo (3-4 frasi) che riassume l'attività mensile delle assenze.
-Tono professionale ma accessibile. Non usare elenchi puntati, solo prosa fluida."""
-        
-        user_message = f"""Mese: {month_name} {year}
-Totale richieste: {total_requests}
-Approvate: {approved}, In attesa: {pending}, Rifiutate: {rejected}
-Giorni totali approvati: {total_days}
-Distribuzione: {types_summary if types_summary else "nessuna richiesta"}
-Tasso utilizzo ferie: {stats.get('utilization_rate', 0)}%
+REPORT_SYSTEM = """Scrivi in italiano un paragrafo di 3-4 frasi che riassume ferie e permessi di un mese, per il responsabile di un'azienda.
+Usa solo i numeri forniti, scritti in cifre e senza cambiarli: non calcolarne altri, nemmeno somme, differenze o percentuali.
+Non fare ipotesi sulle cause e non parlare di altri tipi di assenza o di singole persone.
+Tono professionale e semplice. Solo testo: niente titoli, elenchi o formattazione."""
 
-Scrivi un breve riepilogo narrativo del mese."""
-        
-        response = await _call_llm(system_message, user_message)
-        return response.strip() if response else None
-        
-    except Exception as e:
-        logger.error(f"AI generate_monthly_report error: {str(e)}")
-        return None
+
+def report_prompt(year: int, month: int, numbers: Dict[str, Any]) -> str:
+    prompt = f"""Mese: {MONTHS[month]} {year}
+Richieste di ferie e permessi: {numbers['richieste']}
+Approvate: {numbers['approvate']}
+In attesa: {numbers['in_attesa']}
+Rifiutate: {numbers['rifiutate']}
+Giorni di ferie approvati: {numbers['giorni_ferie_approvati']}
+Giorni di permesso approvati: {numbers['giorni_permesso_approvati']}"""
+    if "ferie_usate_nell_anno_percentuale" in numbers:
+        prompt += (f"\nFerie approvate nel {year} sul totale disponibile dell'anno: "
+                   f"{numbers['ferie_usate_nell_anno_percentuale']}%")
+    return prompt
+
+
+def uses_only_given_numbers(text: str, year: int, numbers: Dict[str, Any]) -> bool:
+    """Ogni cifra nel testo deve essere una di quelle calcolate dal codice."""
+    allowed = {float(year), *(float(n) for n in numbers.values())}
+    text = re.sub(r"(?<=\d)\.(?=\d{3}(?!\d))", "", text)  # 1.200 -> 1200
+    found = (float(n.replace(",", ".")) for n in re.findall(r"\d+(?:[.,]\d+)?", text))
+    return all(n in allowed for n in found)
 
 
 def analyze_team_insights(
@@ -179,7 +105,6 @@ def analyze_team_insights(
     Returns conflicts, capacity, and employees at risk.
     """
     insights = {
-        "enabled": True,
         "conflicts": [],
         "week_capacity": {"available": 0, "absent": 0, "total": 0},
         "risk_employees": [],
@@ -298,8 +223,3 @@ def analyze_team_insights(
         })
     
     return insights
-
-
-def is_ai_enabled() -> bool:
-    """Check if AI features are enabled."""
-    return AI_ENABLED

@@ -11,7 +11,7 @@ export default function AIInsightsWidget() {
         const data = await api.get('/api/ai/team-insights');
         setInsights(data);
       } catch (err) {
-        console.log('AI insights not available');
+        console.log('Insight del team non disponibili');
       } finally {
         setLoading(false);
       }
@@ -20,7 +20,7 @@ export default function AIInsightsWidget() {
   }, []);
 
   if (loading) return null;
-  if (!insights || !insights.enabled) return null;
+  if (!insights) return null;
 
   const hasContent = insights.conflicts?.length > 0 || 
                      insights.risk_employees?.length > 0 || 
@@ -37,9 +37,9 @@ export default function AIInsightsWidget() {
       marginBottom: '20px',
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-        <span style={{ fontSize: '20px' }}>🤖</span>
+        <span style={{ fontSize: '20px' }}>📋</span>
         <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: 'var(--foreground)' }}>
-          AI Insights
+          Insight del team
         </h3>
         <span style={{
           fontSize: '10px',
@@ -48,7 +48,7 @@ export default function AIInsightsWidget() {
           background: 'rgba(139, 92, 246, 0.2)',
           color: '#8B5CF6',
           fontWeight: 600,
-        }}>BETA</span>
+        }}>CALCOLATO DAI DATI</span>
       </div>
 
       {/* Week Capacity */}

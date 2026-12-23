@@ -208,17 +208,12 @@ def test_balances_and_requests_use_the_company_type(db):
     assert row["leave_type_name"] == "Vacanze"
 
 
-def test_ai_suggestion_sees_only_own_types(db, monkeypatch):
+def test_suggestion_sees_only_own_types(db):
     migrate()
-    client("org_b").post("/api/leave-types", json={"name": "Segreto di B"})
-    seen = []
-
-    async def fake_suggest(_notes, types):
-        seen.extend(t["name"] for t in types)
-    monkeypatch.setattr(ai_routes, "is_ai_enabled", lambda: True)
-    monkeypatch.setattr(ai_routes, "suggest_leave_type", fake_suggest)
-    client("org_a").post("/api/ai/suggest-leave-type", json={"notes": "vado al mare"})
-    assert len(seen) == 4 and "Segreto di B" not in seen
+    client("org_b").post("/api/leave-types", json={"name": "Volontariato"})
+    ask = {"notes": "giornata di volontariato"}
+    assert client("org_b").post("/api/ai/suggest-leave-type", json=ask).json()["suggestion"]["suggested_type_name"] == "Volontariato"
+    assert client("org_a").post("/api/ai/suggest-leave-type", json=ask).json()["suggestion"] is None
 
 
 # ------------------------------------------------------------- migrazione

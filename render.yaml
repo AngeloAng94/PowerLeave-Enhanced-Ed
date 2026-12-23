@@ -41,6 +41,18 @@ services:
       # --- facoltative (lasciare vuote per disattivare la funzione)
       - key: OPENAI_API_KEY
         sync: false
+      - key: AI_PROVIDER
+        sync: false
+      - key: AI_MODEL
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_PROVIDERS
+        sync: false
+      - key: OPENROUTER_BASE_URL
+        sync: false
+      - key: AI_MONTHLY_CALLS_PER_ORG
+        sync: false
       - key: SENDGRID_API_KEY     # invio email: servono sia la chiave sia il mittente
         sync: false
       - key: EMAIL_FROM           # mittente verificato su SendGrid

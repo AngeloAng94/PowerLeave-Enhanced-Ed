@@ -276,6 +276,18 @@ class TestAnnouncements:
 # Closures & Exceptions
 # ──────────────────────────────────────────────
 
+class TestAISettings:
+    def test_status_is_admin_only_and_never_shows_keys(self, admin_headers, user_headers):
+        body = requests.get(f"{BASE_URL}/api/ai/settings", headers=admin_headers).json()
+        assert body["enabled"] is False and body["calls_this_month"] == 0
+        assert "key" not in " ".join(body).lower()
+        assert requests.get(f"{BASE_URL}/api/ai/settings", headers=user_headers).status_code == 403
+
+    def test_report_is_refused_with_a_visible_reason(self, admin_headers):
+        resp = requests.post(f"{BASE_URL}/api/ai/monthly-report/2026/6", headers=admin_headers)
+        assert resp.status_code in (404, 409, 503) and resp.json()["detail"]
+
+
 class TestClosures:
     def test_get_closures(self, admin_headers):
         resp = requests.get(f"{BASE_URL}/api/closures?year=2026", headers=admin_headers)
