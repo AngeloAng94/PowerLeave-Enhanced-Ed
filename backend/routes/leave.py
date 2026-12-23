@@ -6,7 +6,9 @@ from fastapi import APIRouter, HTTPException, Depends
 
 from pymongo.errors import DuplicateKeyError
 
-from database import balance_id, db, ensure_org_balances, get_org_leave_types, init_leave_balances
+from database import (
+    balance_id, db, ensure_org_balances, get_org_leave_types, include_carried_days, init_leave_balances
+)
 from auth import get_current_user, get_admin_user
 from models import (
     LeaveRequestCreate, LeaveType, LeaveRequest, LeaveBalanceResponse,
@@ -73,7 +75,8 @@ async def create_leave_type(data: dict, current_user: dict = Depends(get_admin_u
         "color": data.get("color", "#22C55E"),
         "days_per_year": data.get("days_per_year", 26),
         "org_id": org_id,
-        "is_custom": True
+        "is_custom": True,
+        "carry_over": bool(data.get("carry_over", False)),
     }
     await db.leave_types.insert_one(leave_type)
     leave_type.pop("_id", None)
@@ -89,6 +92,8 @@ async def update_leave_type(type_id: str, data: dict, current_user: dict = Depen
         updates["color"] = data["color"]
     if "days_per_year" in data:
         updates["days_per_year"] = data["days_per_year"]
+    if "carry_over" in data:
+        updates["carry_over"] = bool(data["carry_over"])
     if updates:
         # Solo la copia della propria azienda: lo stesso id esiste anche nelle altre
         result = await db.leave_types.update_one(
@@ -271,7 +276,7 @@ async def get_leave_balances(
         {"id": {"$in": type_ids}, "org_id": org_id}, {"_id": 0, "id": 1, "name": 1, "color": 1}
     )}
 
-    for b in balances:
+    for b in include_carried_days(balances):
         u = users.get(b["user_id"], {})
         t = types.get(b["leave_type_id"], {})
         b["user_name"] = u.get("name", "")

@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
 
-from database import db, ensure_org_balances
+from database import db, ensure_org_balances, include_carried_days
 from auth import get_current_user
 from models import StatsResponse
 
@@ -44,7 +44,7 @@ async def get_stats(current_user: dict = Depends(get_current_user)):
         {"_id": 0}
     ).to_list(1000)
 
-    total_available = sum(b.get("total_days", 0) for b in balances)
+    total_available = sum(b.get("total_days", 0) for b in include_carried_days(balances))
     total_used = sum(b.get("used_days", 0) for b in balances)
     utilization_rate = round((total_used / total_available * 100) if total_available > 0 else 0)
 

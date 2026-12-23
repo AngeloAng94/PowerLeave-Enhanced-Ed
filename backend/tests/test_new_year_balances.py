@@ -9,6 +9,7 @@ from datetime import datetime
 import pytest
 
 import test_leave_types_and_balances as base
+import ai_service
 from test_leave_types_and_balances import add_request, client, db, migrate, review, used  # noqa: F401
 
 NEW = base.YEAR + 1
@@ -31,7 +32,7 @@ def set_today(monkeypatch, day):
         @classmethod
         def now(cls, tz=None):
             return day.replace(tzinfo=tz)
-    for module in (base.leave, base.stats_routes, base.ai_routes):
+    for module in (base.leave, base.stats_routes, base.ai_routes, ai_service):
         monkeypatch.setattr(module, "datetime", FakeDatetime)
 
 
@@ -50,8 +51,8 @@ def test_employee_sees_new_year_balance(new_year):
     rows = as_mario().get("/api/leave-balances").json()
     assert len(rows) == 4 and {r["user_id"] for r in rows} == {"u_mario"}
     ferie = next(r for r in rows if r["leave_type_id"] == "ferie")
-    # giorni annui scelti dall'azienda, nessun residuo riportato
-    assert (ferie["total_days"], ferie["used_days"], ferie["remaining_days"]) == (30, 0, 30)
+    # giorni annui scelti dall'azienda (30) piu' i 6 non goduti l'anno prima
+    assert (ferie["total_days"], ferie["used_days"], ferie["remaining_days"]) == (36, 0, 36)
 
 
 def test_admin_sees_everyone_of_own_company_only(new_year):
@@ -97,7 +98,7 @@ def test_first_approval_of_the_year_keeps_the_balance_complete(new_year):
     add_request(new_year)
     review("approved")
     row = next(r for r in as_mario().get("/api/leave-balances").json() if r["leave_type_id"] == "ferie")
-    assert (row["total_days"], row["used_days"]) == (30, 3)
+    assert (row["total_days"], row["used_days"]) == (36, 3)
     assert len([b for b in new_balances(new_year) if b["user_id"] == "u_mario"]) == 4
 
 
@@ -105,7 +106,7 @@ def test_incomplete_balance_from_old_approvals_is_repaired(new_year):
     # cosi' lo creava il vecchio codice approvando senza saldo: invisibile all'app
     new_year.leave_balances._add({"user_id": "u_mario", "leave_type_id": "ferie", "year": NEW, "used_days": 2})
     row = next(r for r in as_mario().get("/api/leave-balances").json() if r["leave_type_id"] == "ferie")
-    assert (row["total_days"], row["used_days"]) == (30, 2)
+    assert (row["total_days"], row["used_days"]) == (36, 2)
 
 
 def test_current_behaviour_next_year_request_uses_year_of_approval(new_year, monkeypatch):

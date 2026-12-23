@@ -182,6 +182,11 @@ export default function DashboardContent({ stats, pendingRequests = [], leaveTyp
                     transition: 'width 0.3s ease',
                   }} />
                 </div>
+                {b.carried_days > 0 && (
+                  <div data-testid="carried-days" style={{ fontSize: '11px', color: 'var(--muted-foreground)', marginTop: '4px' }}>
+                    di cui {b.carried_days} riportati dal {b.year - 1}
+                  </div>
+                )}
               </div>
             ))}
           </div>

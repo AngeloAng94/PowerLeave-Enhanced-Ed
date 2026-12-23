@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from typing import Optional, List
 from datetime import datetime, timezone
 
-from database import db, ensure_org_balances, get_org_leave_types
+from database import db, ensure_org_balances, get_org_leave_types, include_carried_days
 from auth import get_current_user
 from ai_service import (
     suggest_leave_type, 
@@ -104,7 +104,7 @@ async def api_team_insights(
         {"_id": 0}
     ).to_list(100)
     
-    insights = analyze_team_insights(users, requests, balances, closures)
+    insights = analyze_team_insights(users, requests, include_carried_days(balances), closures)
     
     return TeamInsightsResponse(**insights)
 
