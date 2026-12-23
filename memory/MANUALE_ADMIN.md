@@ -272,7 +272,7 @@ Vai alla sezione **Impostazioni** dal menu laterale.
 
 | Problema | Soluzione |
 |----------|-----------|
-| Utente non riesce a loggarsi | Verifica email corretta, resetta password |
+| Utente non riesce a loggarsi | Verifica che l'email sia corretta; per la password può usare **"Password dimenticata?"** nella pagina di accesso (serve l'invio email attivo) |
 | Saldi non corretti | Controlla le richieste approvate, poi correggi da **Statistiche → Saldi per Dipendente** |
 | Richiesta non visibile | Verifica filtri, controlla org_id |
 | Export CSV vuoto | Verifica che ci siano dati nel range |

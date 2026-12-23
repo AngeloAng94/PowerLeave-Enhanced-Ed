@@ -18,6 +18,7 @@ from seed import migrate_global_leave_types, seed_default_data, seed_demo_users
 from rate_limit import limiter
 from routes.auth import router as auth_router
 from routes.google_auth import router as google_auth_router
+from routes.password_reset import router as password_reset_router
 from routes.leave import router as leave_router
 from routes.balance_adjustments import router as balance_adjustments_router
 from routes.stats import router as stats_router
@@ -61,6 +62,7 @@ app.add_middleware(
 # Include all routers
 app.include_router(auth_router)
 app.include_router(google_auth_router)
+app.include_router(password_reset_router)
 app.include_router(leave_router)
 app.include_router(balance_adjustments_router)
 app.include_router(stats_router)

@@ -256,7 +256,27 @@ def render_review(req: dict, status: str, reviewer_name: str):
             _text([p for p in (f"Ciao {req['user_name']},", intro, outro) if p], rows, url))
 
 
+def render_password_reset(user_name: str, token: str, minutes: int):
+    url = f"{app_url()}/#/reset-password?token={token}"
+    intro = "Abbiamo ricevuto una richiesta per reimpostare la tua password di PowerLeave."
+    validity = f"Il link vale {minutes} minuti e si può usare una sola volta."
+    ignore = "Se non l'hai chiesto tu, ignora questa email: la tua password resta quella di prima."
+    body = f"""<p>Ciao <strong>{escape(user_name)}</strong>,</p>
+<p>{intro}</p>
+<p>{validity}</p>
+<p style="font-size:14px;color:#64748B;">{ignore}</p>"""
+    return ("Reimposta la password di PowerLeave",
+            _layout("Reimposta la password", body, ("Scegli una nuova password", url)),
+            _text([f"Ciao {user_name},", intro, validity, ignore], [], url))
+
+
 # -------------------------------------------------- email inviate dal prodotto
+async def send_password_reset(user: dict, token: str, minutes: int) -> EmailResult:
+    result = await _send("password_reset", user["email"], *render_password_reset(user["name"], token, minutes))
+    await _record(user["org_id"], "password_reset", user["name"], result)
+    return result
+
+
 async def send_invite(org_id: str, user_name: str, email: str, temp_password: str, org_name: str) -> EmailResult:
     """Attesa dalla route di invito, che riporta l'esito all'admin."""
     try:

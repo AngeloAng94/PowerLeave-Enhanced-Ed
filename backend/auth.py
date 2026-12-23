@@ -27,10 +27,13 @@ SESSION_COOKIE = "session_token"
 SESSION_MAX_AGE = ACCESS_TOKEN_EXPIRE_DAYS * 24 * 3600
 
 
-def set_session_cookie(response, user_id: str) -> str:
+def set_session_cookie(response, user: dict) -> str:
     """Sessione unica per tutti i metodi di accesso (email/password e Google):
-    stesso JWT, stesso cookie HttpOnly, stessa scadenza."""
-    token = create_access_token({"sub": user_id})
+    stesso JWT, stesso cookie HttpOnly, stessa scadenza.
+
+    "sv" e' la versione delle sessioni dell'utente: cambiando la password aumenta
+    e tutti i token emessi prima smettono di valere."""
+    token = create_access_token({"sub": user["user_id"], "sv": user.get("session_version", 0)})
     response.set_cookie(
         key=SESSION_COOKIE, value=token,
         httponly=True, secure=True, samesite="none",
@@ -88,6 +91,8 @@ async def get_current_user(
         raise HTTPException(status_code=401, detail="Utente non trovato")
     if user.get("disabled"):
         raise HTTPException(status_code=403, detail="Account disabilitato")
+    if payload.get("sv", 0) != user.pop("session_version", 0):
+        raise HTTPException(status_code=401, detail="Sessione scaduta: accedi di nuovo")
 
     return user
 

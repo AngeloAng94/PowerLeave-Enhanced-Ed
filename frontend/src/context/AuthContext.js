@@ -54,7 +54,8 @@ export function AuthProvider({ children }) {
   };
 
   const updateUser = (updates) => {
-    setUser(prev => prev ? { ...prev, ...updates } : null);
+    // updateUser(null): la sessione non vale piu' (es. password reimpostata)
+    setUser(prev => (prev && updates ? { ...prev, ...updates } : null));
   };
 
   // Accesso con Google: redirect server-side (nessuno script Google nella pagina).

@@ -251,6 +251,7 @@
 }
 .pl-input::placeholder { color: #7C8BA3; }
 .pl-input:focus { outline: none; border-color: var(--pl-cyan); box-shadow: 0 0 0 3px rgba(111, 195, 246, .2); }
+.pl-success { padding: 12px 14px; border-radius: 10px; font-size: 14px; margin-bottom: 16px; background: rgba(34, 197, 94, .12); color: #86EFAC; border: 1px solid rgba(34, 197, 94, .35); }
 .pl-error { padding: 12px 14px; border-radius: 10px; font-size: 14px; margin-bottom: 16px; background: rgba(239, 68, 68, .12); color: #FCA5A5; border: 1px solid rgba(239, 68, 68, .35); }
 .pl-divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; font-size: 12px; color: var(--pl-muted); font-family: var(--font-mono); letter-spacing: .14em; text-transform: uppercase; }
 .pl-divider::before, .pl-divider::after { content: ''; flex: 1; height: 1px; background: var(--pl-border); }

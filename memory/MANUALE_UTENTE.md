@@ -17,7 +17,9 @@ Guida completa per i dipendenti che utilizzano PowerLeave.
 
 ### Password dimenticata?
 
-Contatta il tuo amministratore HR per richiedere il reset della password.
+Nella pagina di accesso clicca su **"Password dimenticata?"** e inserisci la tua email. Se è registrata ricevi un link valido 30 minuti, utilizzabile una sola volta. Quando cambi la password vengono chiuse tutte le sessioni aperte.
+
+Se la pagina dice che il recupero via email non è attivo, contatta il tuo amministratore.
 
 ### Requisiti password
 - Minimo 8 caratteri
