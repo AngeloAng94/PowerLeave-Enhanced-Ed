@@ -41,9 +41,9 @@ services:
       # --- facoltative (lasciare vuote per disattivare la funzione)
       - key: OPENAI_API_KEY
         sync: false
-      - key: SENDGRID_API_KEY
+      - key: SENDGRID_API_KEY     # invio email: servono sia la chiave sia il mittente
         sync: false
-      - key: SENDGRID_FROM_EMAIL
+      - key: EMAIL_FROM           # mittente verificato su SendGrid
         sync: false
       - key: REDIS_URL            # rate limit condiviso tra worker (opzionale)
         sync: false

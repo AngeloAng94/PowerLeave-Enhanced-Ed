@@ -54,7 +54,7 @@ PowerLeave è un sistema completo per la gestione delle ferie, permessi e assenz
 ✅ **GitHub Actions: Backend + Frontend PASSING**
 
 La pipeline CI verifica:
-- Test suite backend (pytest, 66 test)
+- Test suite backend (pytest, 90 test)
 - Build frontend (React)
 - Lockfile integrity (yarn.lock)
 
@@ -78,7 +78,7 @@ powerleave/
 │   │   ├── team.py
 │   │   ├── ai.py          # AI endpoints
 │   │   └── ...
-│   ├── tests/             # Test suite (66 test)
+│   ├── tests/             # Test suite (90 test)
 │   ├── requirements.txt
 │   └── Dockerfile
 ├── frontend/
@@ -338,6 +338,110 @@ riuscita. Nell'URL c'e' solo un codice d'errore, mai token.
 
 ---
 
+## Email
+
+PowerLeave invia le email con l'API HTTPS di **SendGrid** (Twilio).
+
+| Quando | A chi |
+|--------|-------|
+| Un amministratore invita un membro | all'invitato: link di accesso e password temporanea |
+| Un dipendente crea una richiesta | agli altri amministratori della sua azienda |
+| Una richiesta viene approvata o rifiutata | al dipendente |
+
+- Servono **entrambe** `SENDGRID_API_KEY` ed `EMAIL_FROM`. Se ne manca una non
+  parte nessuna email, l'app funziona come sempre e lo dichiara: dopo l'invito
+  mostra la password temporanea da comunicare a mano.
+- Un errore di SendGrid non blocca mai inviti, richieste o approvazioni.
+  L'amministratore lo vede nella finestra di invito, in un avviso in dashboard
+  e in **Impostazioni -> Email**, con il motivo.
+- "Inviata" significa accettata da SendGrid, non necessariamente recapitata.
+- Le note delle richieste non vengono scritte nelle email (possono contenere
+  dati sanitari). Agli utenti demo `@demo.it` non si scrive mai.
+- Il reset della password dimenticata non esiste ancora, quindi non c'e'
+  un'email dedicata.
+
+### Attivazione: 1. account SendGrid
+
+1. Registrati su https://signup.sendgrid.com/ con un'email Anthera e attiva la
+   verifica in due passaggi.
+2. **Costo:** a dicembre 2026 SendGrid non offre un piano gratuito permanente:
+   60 giorni di prova con 100 email al giorno, poi piani da 19,95 $ al mese.
+   Controlla https://www.twilio.com/en-us/products/email-api/pricing prima di
+   scegliere. Finita la prova senza un piano gli invii vengono rifiutati, e
+   l'app lo mostra.
+
+### 2. Autenticare il dominio antherasystems.com
+
+Cosi' le email partono firmate dal dominio (SPF e DKIM) e finiscono meno in spam.
+
+**Su SendGrid:** *Settings -> Sender Authentication -> Domain Authentication ->
+Get Started*. Come provider DNS scegli "Other host", dominio
+`antherasystems.com`, lascia attivo **Automated Security**. SendGrid mostra tre
+record CNAME e un TXT. Tieni aperta la pagina.
+
+**Su Aruba** (i name server del dominio sono quelli Aruba, quindi i record vanno
+messi li'): https://admin.aruba.it -> pannello di controllo del dominio ->
+**Dominio -> Gestione DNS e Name Server -> Aggiungi record**. Per ognuno dei tre:
+tipo **CNAME**, compila i due campi, TTL proposto, **Aggiungi**.
+
+| Nome host (Aruba) | Nome CNAME (Aruba) = valore mostrato da SendGrid |
+|-------------------|--------------------------------------------------|
+| `em` seguito da un numero, es. `em1234` | termina con `sendgrid.net` |
+| `s1._domainkey` | termina con `sendgrid.net` |
+| `s2._domainkey` | termina con `sendgrid.net` |
+
+I nomi e i valori esatti sono quelli della tua pagina SendGrid: copiali da li'.
+
+- In "Nome host" scrivi solo la parte **prima** di `.antherasystems.com`. Dopo il
+  salvataggio controlla nell'elenco che il nome non finisca con il dominio
+  ripetuto due volte.
+- **Non aggiungere il TXT `_dmarc`**: il dominio ne ha gia' uno
+  (`v=DMARC1; p=none; ...`) e due record DMARC si annullano a vicenda.
+- **Non modificare il TXT SPF** (`v=spf1 include:_spf.aruba.it ~all`) ne' i record
+  MX: servono alla posta Aruba. L'SPF di SendGrid passa dal CNAME `em...`.
+- Se Aruba rifiutasse il trattino basso di `_domainkey`, rifai la procedura su
+  SendGrid disattivando *Automated Security*: chiedera' record TXT e MX.
+
+Attendi la propagazione (da pochi minuti a un giorno o piu') e su SendGrid premi
+**Verify**: tutti i record devono risultare validi.
+
+*Alternativa rapida per una prova:* *Sender Authentication -> Single Sender
+Verification* verifica un solo indirizzo con un clic su un'email, senza toccare i
+DNS. La consegna e' meno affidabile: per l'uso reale autentica il dominio.
+
+### 3. Creare la chiave API
+
+*Settings -> API Keys -> Create API Key*: nome `powerleave-produzione`, tipo
+**Custom Access**, abilita solo **Mail Send**. La chiave viene mostrata **una sola
+volta**: copiala nel password manager, mai in chat, email o nel repo.
+
+### 4. Impostarla su Render
+
+*powerleave-api -> Environment*, aggiungi a mano (un Blueprint gia' creato non
+chiede le variabili nuove) e poi **Save**:
+
+| Variabile | Valore |
+|-----------|--------|
+| `SENDGRID_API_KEY` | la chiave del passo 3 |
+| `EMAIL_FROM` | un indirizzo del dominio autenticato, es. `PowerLeave <noreply@antherasystems.com>` |
+| `PUBLIC_APP_URL` | `https://powerleave-web.onrender.com` (senza slash finale), se non c'e' gia' |
+
+`SENDGRID_FROM_EMAIL` non e' piu' usata: se l'avevi impostata puoi toglierla.
+
+### 5. Verificare l'invio
+
+1. **Impostazioni -> Email**: deve dire **Attivo** e mostrare il mittente.
+2. **Team -> Invita Membro** con un tuo secondo indirizzo: la finestra deve dire
+   **"Invito inviato a ..."**. Controlla casella e spam e prova link e password.
+3. In Gmail, *Mostra originale* sul messaggio: SPF, DKIM e DMARC devono essere
+   `PASS`.
+4. Dal nuovo account crea una richiesta e approvala da amministratore: arrivano
+   le altre due email.
+5. Se qualcosa non parte, il motivo e' in **Impostazioni -> Email**. Per le email
+   accettate ma non arrivate guarda *Activity* su SendGrid.
+
+---
+
 ## Credenziali Demo
 
 Al primo avvio vengono creati automaticamente degli utenti demo:
@@ -361,8 +465,9 @@ Al primo avvio vengono creati automaticamente degli utenti demo:
 
 La maggior parte dei test e' di integrazione: chiamano via HTTP un backend
 **gia' avviato** (di default `http://localhost:8001`) e usano gli utenti demo.
-`test_italian_holidays.py`, `test_rate_limit.py` e `test_google_oauth.py`
-(login con Google contro un provider simulato) sono test unitari e non
+`test_italian_holidays.py`, `test_rate_limit.py`, `test_google_oauth.py`
+(login con Google contro un provider simulato) e `test_email.py` (email contro un
+SendGrid simulato) sono test unitari e non
 richiedono ne' backend ne' MongoDB ne' credenziali Google.
 
 ```bash
@@ -374,7 +479,7 @@ pip install pytest requests        # se non gia' installati
 export DEMO_PASSWORD="<la tua DEMO_PASSWORD del file .env>"
 pytest tests/ -v
 
-# Risultato atteso: 66 passed
+# Risultato atteso: 90 passed
 ```
 
 Per puntare a un altro backend imposta `REACT_APP_BACKEND_URL`. Non lanciare
@@ -453,8 +558,8 @@ Il risultato e' il valore di `SECRET_KEY`. Salvalo nel password manager.
 | `SEED_DEMO_USERS` | `false` |
 | `DEMO_PASSWORD` | lascia vuoto (serve solo con `SEED_DEMO_USERS=true`) |
 | `OPENAI_API_KEY` | facoltativa: la tua chiave OpenAI per le funzioni AI |
-| `SENDGRID_API_KEY` | facoltativa: per le email |
-| `SENDGRID_FROM_EMAIL` | facoltativa: mittente verificato su SendGrid |
+| `SENDGRID_API_KEY` | facoltativa: chiave SendGrid (vedi "Email") |
+| `EMAIL_FROM` | facoltativa: mittente verificato su SendGrid (vedi "Email") |
 | `REDIS_URL` | facoltativa: lascia vuoto (vedi "Rate limit sul login") |
 | `PUBLIC_APP_URL` | `https://powerleave-web.onrender.com` (redirect URI di Google, ritorno all'app, link e logo nelle email) |
 | `GOOGLE_CLIENT_ID` | facoltativa: Client ID Google (vedi "Login con Google") |

@@ -2,10 +2,13 @@ import React, { useState, useEffect } from 'react';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { NotificationService } from '../context/NotificationContext';
+import { EmailSettings } from '../components/EmailStatus';
+import { useSearchParams } from 'react-router-dom';
 
 export default function SettingsPage() {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState('org');
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(searchParams.get('tab') === 'email' ? 'email' : 'org');
   const [org, setOrg] = useState(null);
   const [leaveTypes, setLeaveTypes] = useState([]);
   const [rules, setRules] = useState(null);
@@ -105,6 +108,7 @@ export default function SettingsPage() {
     { id: 'types', label: 'Tipi Assenza' },
     { id: 'rules', label: 'Regole' },
     { id: 'team', label: 'Team' },
+    { id: 'email', label: 'Email' },
   ];
 
   return (
@@ -120,6 +124,8 @@ export default function SettingsPage() {
           }}>{tab.label}</button>
         ))}
       </div>
+
+      {activeTab === 'email' && <EmailSettings />}
 
       {/* Organization Tab */}
       {activeTab === 'org' && org && (

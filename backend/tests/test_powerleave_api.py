@@ -334,7 +334,7 @@ class TestTeam:
 
     def test_invite_returns_temp_password(self, admin_headers):
         """Verify temp_password IS returned in the API response for admin."""
-        email = f"test_{RUN_ID}@audit.it"
+        email = f"test_{RUN_ID}@example.com"
         resp = requests.post(f"{BASE_URL}/api/team/invite", headers=admin_headers, json={
             "email": email, "name": "Test Audit", "role": "user"
         })
@@ -342,6 +342,7 @@ class TestTeam:
         data = resp.json()
         assert "temp_password" in data, "temp_password MUST be in response for admin"
         assert len(data["temp_password"]) >= 8, "temp_password should be at least 8 chars"
+        assert data["email_status"] in ("sent", "failed", "disabled")
         uid = data["user_id"]
 
         # Cleanup
@@ -419,7 +420,7 @@ class TestPasswordValidation:
     def test_short_password_rejected(self):
         """Password < 8 chars should return 422"""
         resp = requests.post(f"{BASE_URL}/api/auth/register", json={
-            "email": f"test_{RUN_ID}_short@audit.it",
+            "email": f"test_{RUN_ID}_short@example.com",
             "name": "Test Short",
             "password": "short",  # Too short
             "organization_name": "TestOrg"
@@ -430,7 +431,7 @@ class TestPasswordValidation:
     def test_password_without_number_rejected(self):
         """Password without numbers should return 422"""
         resp = requests.post(f"{BASE_URL}/api/auth/register", json={
-            "email": f"test_{RUN_ID}_nonum@audit.it",
+            "email": f"test_{RUN_ID}_nonum@example.com",
             "name": "Test NoNum",
             "password": "password",  # No numbers
             "organization_name": "TestOrg"
@@ -519,7 +520,7 @@ class TestChangePassword:
     def test_change_password_flow(self, admin_headers):
         """Test the complete flow: invite user with must_change_password -> change password"""
         # Invite a user
-        email = f"pwdtest_{RUN_ID}@test.it"
+        email = f"pwdtest_{RUN_ID}@example.com"
         invite_resp = requests.post(f"{BASE_URL}/api/team/invite", headers=admin_headers, json={
             "email": email, "name": "Password Test", "role": "user"
         })
@@ -554,7 +555,7 @@ class TestChangePassword:
     def test_change_password_wrong_current(self, admin_headers):
         """Test that wrong current password returns 401"""
         # Invite a user
-        email = f"pwdwrong_{RUN_ID}@test.it"
+        email = f"pwdwrong_{RUN_ID}@example.com"
         invite_resp = requests.post(f"{BASE_URL}/api/team/invite", headers=admin_headers, json={
             "email": email, "name": "Wrong Password Test", "role": "user"
         })
@@ -587,7 +588,7 @@ class TestChangePassword:
     def test_change_password_weak_new(self, admin_headers):
         """Test that weak new password returns 422"""
         # Invite a user
-        email = f"pwdweak_{RUN_ID}@test.it"
+        email = f"pwdweak_{RUN_ID}@example.com"
         invite_resp = requests.post(f"{BASE_URL}/api/team/invite", headers=admin_headers, json={
             "email": email, "name": "Weak Password Test", "role": "user"
         })
@@ -654,3 +655,17 @@ class TestAuthProviders:
     def test_legacy_external_oauth_endpoint_removed(self):
         resp = requests.post(f"{BASE_URL}/api/auth/session", json={"session_id": "x"})
         assert resp.status_code in (404, 405)
+
+
+class TestEmailStatus:
+    """Stato dell'invio email dichiarato dal backend sotto test."""
+
+    def test_admin_sees_status_without_key(self, admin_headers):
+        resp = requests.get(f"{BASE_URL}/api/settings/email", headers=admin_headers)
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["configured"] is (not data["missing"])
+        assert "SG." not in resp.text
+
+    def test_employee_cannot_see_status(self, user_headers):
+        assert requests.get(f"{BASE_URL}/api/settings/email", headers=user_headers).status_code == 403

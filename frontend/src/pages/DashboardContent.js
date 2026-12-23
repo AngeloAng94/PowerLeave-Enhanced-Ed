@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import MiniCalendar from '../components/MiniCalendar';
 import { Icons } from '../components/Icons';
+import { EmailFailureAlert } from '../components/EmailStatus';
 import AIInsightsWidget from '../components/AIInsightsWidget';
 
 export default function DashboardContent({ stats, pendingRequests = [], leaveTypes = [], balances = [], allRequests = [], team = [], user, onReview, onCreateRequest, onRefresh }) {
@@ -34,6 +35,7 @@ export default function DashboardContent({ stats, pendingRequests = [], leaveTyp
   return (
     <div data-testid="dashboard-content">
       {/* AI Insights Widget (Admin only) */}
+      {user?.role === 'admin' && <EmailFailureAlert />}
       {user?.role === 'admin' && <AIInsightsWidget />}
 
       {/* Stats Cards */}

@@ -63,11 +63,11 @@ export default function Dashboard({ section = 'dashboard' }) {
 
   const handleReview = async (requestId, status) => {
     try {
-      await api.put(`/api/leave-requests/${requestId}/review`, { status });
+      const result = await api.put(`/api/leave-requests/${requestId}/review`, { status });
       const req = allRequests.find(r => r.id === requestId);
       NotificationService.success(
         status === 'approved' ? 'Richiesta Approvata' : 'Richiesta Rifiutata',
-        `La richiesta di ${req?.user_name || 'utente'} è stata ${status === 'approved' ? 'approvata' : 'rifiutata'}.`
+        `La richiesta di ${req?.user_name || 'utente'} è stata ${status === 'approved' ? 'approvata' : 'rifiutata'}. ${result.email_queued ? "Stiamo avvisando il dipendente via email." : "Nessuna email inviata al dipendente."}`
       );
       loadDashboardData();
     } catch (err) {

@@ -18,6 +18,8 @@ async def create_indexes():
     await db.leave_balances.create_index([("org_id", 1), ("year", 1)])
     await db.announcements.create_index("org_id")
     await db.closure_exceptions.create_index("org_id")
+    await db.email_log.create_index([("org_id", 1), ("created_at", -1)])
+    await db.email_log.create_index("created_at", expireAfterSeconds=30 * 24 * 3600)
 
 
 async def init_leave_balances(user_id: str, org_id: str, year: int):

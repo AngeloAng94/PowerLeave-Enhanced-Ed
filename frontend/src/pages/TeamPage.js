@@ -29,7 +29,9 @@ export default function TeamPage({ user, onRefresh }) {
       setInviteResult({
         name: inviteForm.name,
         email: inviteForm.email,
-        temp_password: result.temp_password
+        temp_password: result.temp_password,
+        email_status: result.email_status,
+        email_error: result.email_error,
       });
       setInviteForm({ email: '', name: '', role: 'user' });
       setShowInvite(false);
@@ -63,6 +65,8 @@ export default function TeamPage({ user, onRefresh }) {
     }
   };
 
+  const emailSent = inviteResult?.email_status === 'sent';
+
   const inputStyle = {
     width: '100%', padding: '8px 12px', borderRadius: '8px',
     border: '1px solid var(--border)', background: 'var(--input-bg)',
@@ -77,24 +81,27 @@ export default function TeamPage({ user, onRefresh }) {
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center',
           justifyContent: 'center', zIndex: 100, padding: '20px',
-        }} onClick={closeInviteResult}>
+        }}>
           <div data-testid="invite-result-modal" style={{
             background: 'var(--card)', borderRadius: '16px', padding: '28px',
             width: '100%', maxWidth: '420px', border: '1px solid var(--border)',
-          }} onClick={e => e.stopPropagation()}>
+          }}>
             <div style={{ textAlign: 'center', marginBottom: '20px' }}>
               <div style={{
                 width: '48px', height: '48px', borderRadius: '50%',
-                background: 'rgba(34, 197, 94, 0.1)', display: 'flex',
+                background: emailSent ? 'rgba(34, 197, 94, 0.1)' : 'rgba(249, 115, 22, 0.12)', display: 'flex',
                 alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px',
+                color: 'var(--warning)', fontSize: '24px', fontWeight: 700,
               }}>
-                {Icons.checkCircle}
+                {emailSent ? Icons.checkCircle : <span aria-hidden="true">!</span>}
               </div>
               <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--foreground)' }}>
-                Utente Invitato!
+                {emailSent ? `Invito inviato a ${inviteResult.email}` : 'Account creato, email non inviata'}
               </h3>
-              <p style={{ fontSize: '13px', color: 'var(--muted-foreground)', marginTop: '4px' }}>
-                {inviteResult.name} ({inviteResult.email})
+              <p data-testid="invite-email-status" style={{ fontSize: '13px', color: 'var(--muted-foreground)', marginTop: '6px', lineHeight: 1.5 }}>
+                {emailSent
+                  ? `A breve ${inviteResult.name} dovrebbe ricevere il link di accesso e la password temporanea. Se non arriva entro qualche minuto, controllate anche lo spam oppure comunica tu la password qui sotto.`
+                  : `L'invito per ${inviteResult.name} (${inviteResult.email}) non è partito. ${inviteResult.email_error || "L'invio email non è attivo su questo servizio."}`}
               </p>
             </div>
 
@@ -143,7 +150,10 @@ export default function TeamPage({ user, onRefresh }) {
               border: '1px solid rgba(59, 130, 246, 0.2)',
               fontSize: '12px', color: 'var(--foreground)', lineHeight: 1.5,
             }}>
-              <strong>Comunica questa password</strong> all'utente. Al primo accesso dovrà impostare una nuova password sicura.
+              {emailSent
+                ? 'La password non sarà più visibile dopo aver chiuso questa finestra.'
+                : <><strong>Comunica tu questa password</strong> insieme al link <strong>{window.location.origin}</strong>. Non sarà più visibile dopo aver chiuso questa finestra.</>}
+              {' '}Al primo accesso andrà sostituita con una nuova.
             </div>
 
             <button

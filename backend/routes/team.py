@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Depends
 
 from database import db, init_leave_balances
 from auth import get_current_user, get_admin_user, get_password_hash, validate_password
+from email_service import send_invite
 from models import TeamMember, SuccessResponse, InviteResponse
 
 logger = logging.getLogger("powerleave")
@@ -54,13 +55,21 @@ async def invite_member(data: dict, current_user: dict = Depends(get_admin_user)
     })
     await init_leave_balances(user_id, org_id, now.year)
 
-    logger.info("Invited user %s (%s)", name, email)
+    org = await db.organizations.find_one({"org_id": org_id}, {"_id": 0, "name": 1})
+    result = await send_invite(org_id, name, email, temp_password, (org or {}).get("name") or "La tua azienda")
+    logger.info("Invited user %s (email: %s)", user_id, result.status)
 
+    if result.status == "sent":
+        message = f"Invito inviato a {email}."
+    else:
+        message = f"Account di {name} creato, ma l'email di invito non è partita: comunica tu la password temporanea."
     return InviteResponse(
         success=True,
         user_id=user_id,
-        message=f"Utente {name} invitato con successo.",
-        temp_password=temp_password
+        message=message,
+        temp_password=temp_password,
+        email_status=result.status,
+        email_error=result.message,
     )
 
 
