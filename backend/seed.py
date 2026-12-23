@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from pymongo.errors import DuplicateKeyError
 
-from database import db, init_leave_balances
+from database import db, init_leave_balances, add_leave_type_copy
 from auth import get_password_hash
 from italian_holidays import italian_holidays
 
@@ -43,17 +43,33 @@ async def _acquire_seed_lock(name):
         return False
 
 
-async def seed_default_data():
-    existing_types = await db.leave_types.count_documents({})
-    if existing_types == 0 and await _acquire_seed_lock("default_leave_types"):
-        default_types = [
-            {"id": "ferie", "name": "Ferie", "color": "#22C55E", "days_per_year": 26, "org_id": None},
-            {"id": "permesso", "name": "Permesso", "color": "#3B82F6", "days_per_year": 32, "org_id": None},
-            {"id": "malattia", "name": "Malattia", "color": "#EF4444", "days_per_year": 180, "org_id": None},
-            {"id": "maternita", "name": "Maternità/Paternità", "color": "#A855F7", "days_per_year": 150, "org_id": None},
-        ]
-        await db.leave_types.insert_many(default_types)
+async def migrate_global_leave_types():
+    """Dai tipi di assenza globali (org_id None) a una copia per ogni azienda.
 
+    Le aziende esistenti ricevono i valori globali attuali, cioe' quello che gia'
+    vedono; richieste e saldi restano validi perche' l'id non cambia. I documenti
+    globali non vengono cancellati ma archiviati, e solo dopo aver servito tutte le
+    aziende: se l'avvio si interrompe, quello successivo riprende da dove serve.
+    Idempotente e sicura con piu' worker.
+    """
+    global_types = await db.leave_types.find({"org_id": None}).to_list(100)
+    if not global_types:
+        return
+    org_ids = await db.organizations.distinct("org_id")
+    for leave_type in global_types:
+        done = set(await db.leave_types.distinct("org_id", {"id": leave_type["id"]}))
+        for org_id in org_ids:
+            if org_id not in done:
+                await add_leave_type_copy(org_id, leave_type)
+    for leave_type in global_types:
+        await db.leave_types.update_one(
+            {"_id": leave_type["_id"], "org_id": None},
+            {"$set": {"org_id": f"_archived:{leave_type['_id']}"}},
+        )
+    logger.info("Tipi di assenza globali copiati in %d aziende e archiviati.", len(org_ids))
+
+
+async def seed_default_data():
     # Festivita' nazionali: anno corrente e successivo, calcolate (non piu'
     # scritte a mano per un solo anno). Idempotente per anno: se l'anno ha
     # gia' festivita' globali non si tocca nulla; il lock evita doppioni

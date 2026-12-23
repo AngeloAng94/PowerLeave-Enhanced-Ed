@@ -13,7 +13,7 @@ from slowapi.errors import RateLimitExceeded
 
 from config import CORS_ORIGINS
 from database import create_indexes
-from seed import seed_default_data, seed_demo_users
+from seed import migrate_global_leave_types, seed_default_data, seed_demo_users
 
 from rate_limit import limiter
 from routes.auth import router as auth_router
@@ -31,6 +31,7 @@ from routes.ai import router as ai_router
 @asynccontextmanager
 async def lifespan(app):
     await create_indexes()
+    await migrate_global_leave_types()
     await seed_default_data()
     await seed_demo_users()
     yield
