@@ -90,7 +90,7 @@ async def api_team_insights(
     requests = await db.leave_requests.find(
         {"org_id": org_id},
         {"_id": 0}
-    ).to_list(1000)
+    ).to_list(None)
     
     year = datetime.now(timezone.utc).year
     await ensure_org_balances(org_id, year)
@@ -144,7 +144,7 @@ async def api_monthly_report(
     requests = await db.leave_requests.find({
         "org_id": org_id,
         "start_date": {"$gte": month_start, "$lt": month_end}
-    }, {"_id": 0}).to_list(500)
+    }, {"_id": 0}).to_list(None)
     
     # Get org name
     org = await db.organizations.find_one({"org_id": org_id}, {"_id": 0, "name": 1})

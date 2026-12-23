@@ -27,7 +27,7 @@ async def get_monthly_calendar(
         "status": {"$in": ["approved", "pending"]},
         "start_date": {"$lt": end_date},
         "end_date": {"$gte": start_date}
-    }, {"_id": 0}).to_list(200)
+    }, {"_id": 0}).to_list(None)
 
     return leaves
 
