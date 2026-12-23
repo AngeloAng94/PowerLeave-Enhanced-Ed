@@ -69,6 +69,8 @@ class Collection:
             if isinstance(want, dict):
                 if "$in" in want:
                     return doc.get(key) in want["$in"]
+                if "$gt" in want:
+                    return doc.get(key) > want["$gt"]
                 return bool(re.match(want["$regex"], doc.get(key, ""))) if "$regex" in want else (
                     want.get("$lte", "9") >= doc.get(key, "") >= want.get("$gte", ""))
             return doc.get(key) == want
@@ -109,6 +111,10 @@ class Collection:
         if not found and upsert:
             self._add({**flt, **update.get("$setOnInsert", {}), **update.get("$set", {}), **update.get("$inc", {})})
         return SimpleNamespace(matched_count=len(found))
+
+    async def update_many(self, flt, update):
+        for d in self._find(flt):
+            d.update(copy.deepcopy(update["$set"]))
 
 
 def global_types():
@@ -241,8 +247,8 @@ def test_interrupted_migration_resumes_without_overwriting(db):
 # ------------------------------------------------------------------- saldi
 def add_request(db, **extra):
     db.leave_requests._add({"id": "r1", "user_id": "u_mario", "user_name": "Mario", "org_id": "org_a",
-                            "leave_type_id": "ferie", "leave_type_name": "Ferie", "start_date": "2027-02-08",
-                            "end_date": "2027-02-10", "days": 3, "hours": 8, "status": "pending", **extra})
+                            "leave_type_id": "ferie", "leave_type_name": "Ferie", "start_date": f"{YEAR}-02-08",
+                            "end_date": f"{YEAR}-02-10", "days": 3, "hours": 8, "status": "pending", **extra})
 
 
 def review(status):

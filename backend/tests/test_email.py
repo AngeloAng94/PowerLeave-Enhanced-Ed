@@ -34,6 +34,7 @@ APP = "https://app.example.test"
 ADMIN = {"user_id": "u_admin", "name": "Ada Capo", "email": "ada@azienda.test", "role": "admin", "org_id": "org_1"}
 ADMIN2 = {"user_id": "u_admin2", "name": "Bruno Capo", "email": "bruno@azienda.test", "role": "admin", "org_id": "org_1"}
 USER = {"user_id": "u_mario", "name": "Mario Bianchi", "email": "mario@azienda.test", "role": "user", "org_id": "org_1"}
+LEAVE_DAY = datetime.now() + timedelta(days=30)  # il saldo scalato e' quello di questo anno
 OTHER_ORG_ADMIN = {"user_id": "u_x", "name": "Estraneo", "email": "x@altra.test", "role": "admin", "org_id": "org_2"}
 
 
@@ -100,7 +101,7 @@ class FakeDB:
         self.leave_types = Collection([{"id": "ferie", "name": "Ferie", "org_id": "org_1"}])
         self.leave_requests = Collection()
         self.leave_balances = Collection([{"user_id": "u_mario", "leave_type_id": "ferie",
-                                           "year": datetime.now().year, "used_days": 0}])
+                                           "year": LEAVE_DAY.year, "used_days": 0}])
         self.email_log = Collection()
 
 
@@ -164,7 +165,7 @@ def invite(client, email="nuovo@azienda.test", name="Nuovo Arrivato"):
 
 
 def new_request(client, **extra):
-    day = (datetime.now() + timedelta(days=30)).strftime("%Y-%m-%d")
+    day = LEAVE_DAY.strftime("%Y-%m-%d")
     return client.post("/api/leave-requests", json={
         "leave_type_id": "ferie", "start_date": day, "end_date": day, "notes": "visita medica", **extra})
 

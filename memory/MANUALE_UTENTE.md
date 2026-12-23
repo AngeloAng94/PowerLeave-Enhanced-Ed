@@ -91,6 +91,8 @@ Esempio: `18/26` significa:
 - 18 giorni ancora disponibili
 - 8 giorni già utilizzati
 
+Sono i saldi dell'anno in corso. Le ferie approvate per l'anno prossimo compaiono nei saldi da gennaio.
+
 ### Tipi di assenza comuni
 
 | Tipo | Descrizione | Giorni tipici |
