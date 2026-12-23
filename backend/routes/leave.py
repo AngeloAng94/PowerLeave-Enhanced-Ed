@@ -50,13 +50,21 @@ async def update_leave_type(type_id: str, data: dict, current_user: dict = Depen
     if "days_per_year" in data:
         updates["days_per_year"] = data["days_per_year"]
     if updates:
-        await db.leave_types.update_one({"id": type_id}, {"$set": updates})
+        # Tipi globali (org_id None) o della propria azienda, mai quelli di un'altra
+        result = await db.leave_types.update_one(
+            {"id": type_id, "org_id": {"$in": [None, current_user["org_id"]]}},
+            {"$set": updates}
+        )
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Tipo di assenza non trovato")
     return SuccessResponse()
 
 
 @router.delete("/leave-types/{type_id}", response_model=SuccessResponse)
 async def delete_leave_type(type_id: str, current_user: dict = Depends(get_admin_user)):
-    result = await db.leave_types.delete_one({"id": type_id, "is_custom": True})
+    result = await db.leave_types.delete_one(
+        {"id": type_id, "is_custom": True, "org_id": current_user["org_id"]}
+    )
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Tipo di assenza non trovato o non eliminabile")
     return SuccessResponse()
@@ -158,12 +166,14 @@ async def review_leave_request(request_id: str, data: dict, current_user: dict =
     if status not in ["approved", "rejected"]:
         raise HTTPException(status_code=400, detail="Stato non valido")
 
-    leave_request = await db.leave_requests.find_one({"id": request_id}, {"_id": 0})
+    # Solo richieste della propria azienda: per le altre si risponde come se non esistessero
+    scope = {"id": request_id, "org_id": current_user["org_id"]}
+    leave_request = await db.leave_requests.find_one(scope, {"_id": 0})
     if not leave_request:
         raise HTTPException(status_code=404, detail="Richiesta non trovata")
 
     await db.leave_requests.update_one(
-        {"id": request_id},
+        scope,
         {"$set": {
             "status": status,
             "reviewed_by": current_user["user_id"],

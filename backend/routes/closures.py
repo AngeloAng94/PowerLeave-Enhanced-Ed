@@ -155,12 +155,14 @@ async def review_exception(exception_id: str, review_data: dict, current_user: d
     if status not in ["approved", "rejected"]:
         raise HTTPException(status_code=400, detail="Stato non valido")
 
-    exception = await db.closure_exceptions.find_one({"id": exception_id}, {"_id": 0})
+    # Solo deroghe della propria azienda
+    scope = {"id": exception_id, "org_id": current_user["org_id"]}
+    exception = await db.closure_exceptions.find_one(scope, {"_id": 0})
     if not exception:
         raise HTTPException(status_code=404, detail="Eccezione non trovata")
 
     await db.closure_exceptions.update_one(
-        {"id": exception_id},
+        scope,
         {"$set": {
             "status": status,
             "reviewed_by": current_user["user_id"],
