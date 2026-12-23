@@ -46,6 +46,7 @@ class LeaveType(BaseModel):
     days_per_year: int = 26
     org_id: Optional[str] = None
     is_custom: Optional[bool] = False
+    carry_over: bool = False  # riporta i giorni non goduti nell'anno nuovo
 
 
 class LeaveRequestCreate(BaseModel):
@@ -79,7 +80,7 @@ class LeaveBalance(BaseModel):
     org_id: str
     leave_type_id: str
     year: int
-    total_days: int
+    total_days: float
     used_days: float = 0
 
 
@@ -89,7 +90,8 @@ class LeaveBalanceResponse(BaseModel):
     org_id: str
     leave_type_id: str
     year: int
-    total_days: int
+    total_days: float  # compresi i riportati
+    carried_days: float = 0
     used_days: float = 0
     user_name: Optional[str] = ""
     leave_type_name: Optional[str] = ""

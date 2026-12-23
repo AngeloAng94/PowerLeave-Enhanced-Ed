@@ -12,7 +12,7 @@ export default function SettingsPage() {
   const [team, setTeam] = useState([]);
 
   const [orgForm, setOrgForm] = useState({ name: '' });
-  const [typeForm, setTypeForm] = useState({ name: '', color: '#22C55E', days_per_year: 26 });
+  const [typeForm, setTypeForm] = useState({ name: '', color: '#22C55E', days_per_year: 26, carry_over: false });
   const [editingType, setEditingType] = useState(null);
   const [rulesForm, setRulesForm] = useState({ min_notice_days: 7, max_consecutive_days: 15, auto_approve_under_days: 0 });
 
@@ -55,7 +55,7 @@ export default function SettingsPage() {
     try {
       await api.post('/api/leave-types', typeForm);
       NotificationService.success('Creato', 'Tipo di assenza creato');
-      setTypeForm({ name: '', color: '#22C55E', days_per_year: 26 });
+      setTypeForm({ name: '', color: '#22C55E', days_per_year: 26, carry_over: false });
       loadAll();
     } catch (err) { NotificationService.error('Errore', err.message); }
   };
@@ -143,15 +143,22 @@ export default function SettingsPage() {
       {activeTab === 'types' && (
         <div>
           <div style={{ padding: '20px', borderRadius: '12px', background: 'var(--card)', border: '1px solid var(--border)', marginBottom: '16px' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '16px', color: 'var(--foreground)' }}>Tipi di Assenza</h3>
+            <h3 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '6px', color: 'var(--foreground)' }}>Tipi di Assenza</h3>
+            <p style={{ fontSize: '12px', color: 'var(--muted-foreground)', marginBottom: '12px', lineHeight: 1.5 }}>
+              Con il riporto, i giorni non goduti a fine anno si aggiungono a quelli dell'anno nuovo. La modifica vale subito, anche per i giorni già riportati nell'anno in corso.
+            </p>
             {leaveTypes.map(t => (
               <div key={t.id} style={{ padding: '12px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 {editingType && editingType.id === t.id ? (
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flex: 1 }}>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flex: 1, flexWrap: 'wrap' }}>
                     <input value={editingType.name} onChange={e => setEditingType({...editingType, name: e.target.value})} style={{...inputStyle, width: '150px'}} />
                     <input type="color" value={editingType.color} onChange={e => setEditingType({...editingType, color: e.target.value})} style={{ width: '40px', height: '32px', border: 'none', cursor: 'pointer' }} />
                     <input type="number" value={editingType.days_per_year} onChange={e => setEditingType({...editingType, days_per_year: parseInt(e.target.value)})} style={{...inputStyle, width: '80px'}} />
-                    <button onClick={() => handleUpdateType(t.id)} style={{ padding: '4px 12px', borderRadius: '6px', border: 'none', background: '#22C55E', color: 'white', cursor: 'pointer', fontSize: '12px' }}>Salva</button>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--foreground)', cursor: 'pointer' }}>
+                      <input data-testid="edit-type-carry" type="checkbox" checked={!!editingType.carry_over} onChange={e => setEditingType({...editingType, carry_over: e.target.checked})} />
+                      Riporta i giorni non goduti
+                    </label>
+                    <button data-testid="save-type" onClick={() => handleUpdateType(t.id)} style={{ padding: '4px 12px', borderRadius: '6px', border: 'none', background: '#22C55E', color: 'white', cursor: 'pointer', fontSize: '12px' }}>Salva</button>
                     <button onClick={() => setEditingType(null)} style={{ padding: '4px 12px', borderRadius: '6px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--foreground)', cursor: 'pointer', fontSize: '12px' }}>Annulla</button>
                   </div>
                 ) : (
@@ -159,10 +166,10 @@ export default function SettingsPage() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: t.color }} />
                       <span style={{ fontWeight: 500, color: 'var(--foreground)' }}>{t.name}</span>
-                      <span style={{ fontSize: '12px', color: 'var(--muted-foreground)' }}>({t.days_per_year} gg/anno)</span>
+                      <span style={{ fontSize: '12px', color: 'var(--muted-foreground)' }}>({t.days_per_year} gg/anno{t.carry_over ? ', con riporto' : ''})</span>
                     </div>
                     <div style={{ display: 'flex', gap: '6px' }}>
-                      <button onClick={() => setEditingType({...t})} style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--foreground)', cursor: 'pointer', fontSize: '12px' }}>Modifica</button>
+                      <button data-testid={`edit-type-${t.id}`} onClick={() => setEditingType({...t})} style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--foreground)', cursor: 'pointer', fontSize: '12px' }}>Modifica</button>
                       {t.is_custom && <button onClick={() => handleDeleteType(t.id)} style={{ padding: '4px 10px', borderRadius: '6px', border: 'none', background: '#FEE2E2', color: '#DC2626', cursor: 'pointer', fontSize: '12px' }}>Elimina</button>}
                     </div>
                   </>
@@ -187,6 +194,10 @@ export default function SettingsPage() {
                 <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', color: 'var(--foreground)' }}>GG/Anno</label>
                 <input data-testid="new-type-days" type="number" value={typeForm.days_per_year} onChange={e => setTypeForm({...typeForm, days_per_year: parseInt(e.target.value)})} style={{...inputStyle, width: '80px'}} />
               </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', paddingBottom: '9px', fontSize: '12px', color: 'var(--foreground)', cursor: 'pointer' }}>
+                      <input data-testid="new-type-carry" type="checkbox" checked={!!typeForm.carry_over} onChange={e => setTypeForm({...typeForm, carry_over: e.target.checked})} />
+                      Riporta i giorni non goduti
+                    </label>
               <button data-testid="create-type-btn" type="submit" style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: 'var(--primary)', color: 'white', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>Crea</button>
             </form>
           </div>

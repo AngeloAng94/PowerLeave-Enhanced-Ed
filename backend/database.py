@@ -56,6 +56,9 @@ async def get_org_leave_types(org_id: str) -> list:
         for leave_type in DEFAULT_LEAVE_TYPES:
             await add_leave_type_copy(org_id, leave_type)
         types = await db.leave_types.find({"org_id": org_id}, {"_id": 0}).to_list(100)
+    for leave_type in types:
+        # Finche' l'azienda non sceglie: a fine anno si riportano le ferie, non gli altri tipi
+        leave_type.setdefault("carry_over", leave_type["id"] == "ferie")
     return types
 
 
@@ -65,24 +68,40 @@ def balance_id(user_id: str, leave_type_id: str, year: int) -> str:
 
 
 async def _fill_balances(org_id: str, user_ids: list, year: int) -> None:
-    """Crea i saldi mancanti, senza toccare quelli esistenti. Sicura in parallelo."""
-    types = await get_org_leave_types(org_id)
-    days = {t["id"]: t["days_per_year"] for t in types}
-    present = set()
-    async for b in db.leave_balances.find({"user_id": {"$in": user_ids}, "year": year}):
-        present.add((b["user_id"], b["leave_type_id"]))
+    """Crea i saldi mancanti dell'anno e allinea i giorni riportati da quello prima.
+
+    Il riporto viene ricalcolato a ogni lettura invece che una volta sola: cosi'
+    segue anche cio' che cambia dopo Capodanno (una richiesta di dicembre rifiutata
+    a gennaio, l'impostazione modificata). Sicura in parallelo.
+    """
+    types = {t["id"]: t for t in await get_org_leave_types(org_id)}
+    current, left_over = {}, {}
+    async for b in db.leave_balances.find({"user_id": {"$in": user_ids}, "year": {"$in": [year - 1, year]}}):
+        key = (b["user_id"], b["leave_type_id"])
         if "org_id" not in b:
             # Creato in passato da un'approvazione senza saldo: aveva solo i giorni usati
-            await db.leave_balances.update_one(
-                {"_id": b["_id"]},
-                {"$set": {"org_id": org_id, "total_days": days.get(b["leave_type_id"], 0)}},
-            )
-    missing = [
-        {"_id": balance_id(user_id, type_id, year), "user_id": user_id, "org_id": org_id,
-         "leave_type_id": type_id, "year": year, "total_days": total, "used_days": 0}
-        for user_id in user_ids for type_id, total in days.items()
-        if (user_id, type_id) not in present
-    ]
+            total = types.get(b["leave_type_id"], {}).get("days_per_year", 0)
+            await db.leave_balances.update_one({"_id": b["_id"]}, {"$set": {"org_id": org_id, "total_days": total}})
+            b["total_days"] = total
+        if b["year"] == year:
+            current[key] = b
+        else:
+            # Si riportano i giorni avanzati, mai un eventuale debito
+            left_over[key] = max(0, b["total_days"] + b.get("carried_days", 0) - b.get("used_days", 0))
+
+    missing = []
+    for user_id in user_ids:
+        for type_id, leave_type in types.items():
+            key = (user_id, type_id)
+            carried = left_over.get(key, 0) if leave_type["carry_over"] else 0
+            if key not in current:
+                missing.append({
+                    "_id": balance_id(user_id, type_id, year), "user_id": user_id, "org_id": org_id,
+                    "leave_type_id": type_id, "year": year, "total_days": leave_type["days_per_year"],
+                    "carried_days": carried, "used_days": 0,
+                })
+            elif current[key].get("carried_days", 0) != carried:
+                await db.leave_balances.update_one({"_id": current[key]["_id"]}, {"$set": {"carried_days": carried}})
     if not missing:
         return
     try:
@@ -91,6 +110,14 @@ async def _fill_balances(org_id: str, user_ids: list, year: int) -> None:
         # 11000: creato nello stesso istante da un'altra richiesta, va bene cosi'
         if any(e["code"] != 11000 for e in exc.details["writeErrors"]):
             raise
+
+
+def include_carried_days(balances: list) -> list:
+    """total_days diventa il totale disponibile: giorni dell'anno piu' riportati."""
+    for b in balances:
+        b["carried_days"] = b.get("carried_days", 0)
+        b["total_days"] += b["carried_days"]
+    return balances
 
 
 async def init_leave_balances(user_id: str, org_id: str, year: int):

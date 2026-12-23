@@ -264,6 +264,7 @@ export default function StatsPage() {
                     return (
                       <td key={t.id} style={{ textAlign: 'center', padding: '8px 12px', borderBottom: '1px solid var(--border)', color: 'var(--foreground)' }}>
                         {bal.total_days - bal.used_days}/{bal.total_days}
+                        {bal.carried_days > 0 && <div style={{ fontSize: '11px', color: 'var(--muted-foreground)' }}>{bal.carried_days} dal {bal.year - 1}</div>}
                       </td>
                     );
                   })}
