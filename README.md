@@ -55,7 +55,7 @@ PowerLeave è un sistema completo per la gestione delle ferie, permessi e assenz
 ✅ **GitHub Actions: Backend + Frontend PASSING**
 
 La pipeline CI verifica:
-- Test suite backend (pytest, 90 test)
+- Test suite backend (pytest)
 - Build frontend (React)
 - Lockfile integrity (yarn.lock)
 
@@ -79,7 +79,7 @@ powerleave/
 │   │   ├── team.py
 │   │   ├── ai.py          # AI endpoints
 │   │   └── ...
-│   ├── tests/             # Test suite (90 test)
+│   ├── tests/             # Test suite
 │   ├── requirements.txt
 │   └── Dockerfile
 ├── frontend/
@@ -348,6 +348,7 @@ PowerLeave invia le email con l'API HTTPS di **SendGrid** (Twilio).
 | Un amministratore invita un membro | all'invitato: link di accesso e password temporanea |
 | Un dipendente crea una richiesta | agli altri amministratori della sua azienda |
 | Una richiesta viene approvata o rifiutata | al dipendente |
+| Qualcuno chiede di reimpostare la password | al titolare dell'account, se esiste |
 
 - Servono **entrambe** `SENDGRID_API_KEY` ed `EMAIL_FROM`. Se ne manca una non
   parte nessuna email, l'app funziona come sempre e lo dichiara: dopo l'invito
@@ -358,8 +359,20 @@ PowerLeave invia le email con l'API HTTPS di **SendGrid** (Twilio).
 - "Inviata" significa accettata da SendGrid, non necessariamente recapitata.
 - Le note delle richieste non vengono scritte nelle email (possono contenere
   dati sanitari). Agli utenti demo `@demo.it` non si scrive mai.
-- Il reset della password dimenticata non esiste ancora, quindi non c'e'
-  un'email dedicata.
+- Il recupero password funziona solo con l'email attiva (vedi sotto).
+
+### Password dimenticata
+
+Dalla pagina di accesso, **Password dimenticata?** invia un link valido **30
+minuti** e utilizzabile **una sola volta**; vale solo l'ultimo richiesto.
+
+- La risposta e' sempre la stessa, che l'indirizzo sia registrato o no.
+- Nel database c'e' solo l'hash del token, eliminato dopo un giorno.
+- Al cambio della password si chiudono tutte le sessioni aperte.
+- Limiti: 5 richieste al minuto per IP e 3 email all'ora per account.
+- Se l'invio email non e' configurato la pagina lo dice e non promette nulla:
+  bisogna rivolgersi al proprio amministratore.
+- Chi e' entrato con Google puo' usarlo per aggiungere anche una password.
 
 ### Attivazione: 1. account SendGrid
 
@@ -480,7 +493,7 @@ pip install pytest requests        # se non gia' installati
 export DEMO_PASSWORD="<la tua DEMO_PASSWORD del file .env>"
 pytest tests/ -v
 
-# Risultato atteso: 90 passed
+# Risultato atteso: tutti i test passati
 ```
 
 Per puntare a un altro backend imposta `REACT_APP_BACKEND_URL`. Non lanciare

@@ -118,5 +118,5 @@ async def google_callback(request: Request, code: Optional[str] = None, state: O
         return _to_app("", error=code_, mode=mode)
 
     resp = _to_app("/dashboard")
-    set_session_cookie(resp, user["user_id"])
+    set_session_cookie(resp, user)
     return resp

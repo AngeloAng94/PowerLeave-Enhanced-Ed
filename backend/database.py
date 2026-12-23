@@ -13,6 +13,8 @@ async def create_indexes():
     await db.users.create_index("email", unique=True)
     await db.users.create_index("user_id", unique=True)
     await db.organizations.create_index("org_id", unique=True)
+    await db.password_resets.create_index("user_id")
+    await db.password_resets.create_index("created_at", expireAfterSeconds=24 * 3600)
     await db.leave_requests.create_index([("org_id", 1), ("user_id", 1)])
     await db.leave_requests.create_index([("org_id", 1), ("start_date", 1)])
     await db.leave_types.create_index("org_id")

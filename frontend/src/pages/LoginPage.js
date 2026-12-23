@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from '../components/Brand';
 import { AuthLayout, GoogleSignIn, useGoogleError } from '../components/BrandShell';
@@ -7,6 +7,7 @@ import { AuthLayout, GoogleSignIn, useGoogleError } from '../components/BrandShe
 export default function LoginPage() {
   const { login, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -45,6 +46,10 @@ export default function LoginPage() {
           <div data-testid="login-error" role="alert" className="pl-error">{error || googleError}</div>
         )}
 
+        {!error && !googleError && location.state?.passwordReset && (
+          <div data-testid="login-notice" role="status" className="pl-success">Password aggiornata. Accedi con quella nuova: le altre sessioni aperte sono state chiuse.</div>
+        )}
+
         <form onSubmit={handleSubmit}>
           <div className="pl-field">
             <label htmlFor="login-email">Email</label>
@@ -57,6 +62,9 @@ export default function LoginPage() {
           <button data-testid="login-submit" type="submit" disabled={loading} className="pl-btn pl-btn-primary pl-btn-block">
             {loading ? 'Accesso...' : 'Accedi'}
           </button>
+          <p className="pl-auth-alt" style={{ marginTop: 14 }}>
+            <Link to="/forgot-password" data-testid="forgot-link">Password dimenticata?</Link>
+          </p>
         </form>
 
         <GoogleSignIn testId="google-login" onClick={() => loginWithGoogle('login')} />

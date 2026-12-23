@@ -240,6 +240,20 @@ class EmailStatusResponse(BaseModel):
     recent: List[EmailLogEntry] = []
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(max_length=254)
+
+
+class ForgotPasswordResponse(BaseModel):
+    email_active: bool  # il servizio puo' inviare email? Uguale per qualunque indirizzo
+    minutes: int
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str
+
+
 class ChangePasswordRequest(BaseModel):
     current_password: str
     new_password: str

@@ -669,3 +669,16 @@ class TestEmailStatus:
 
     def test_employee_cannot_see_status(self, user_headers):
         assert requests.get(f"{BASE_URL}/api/settings/email", headers=user_headers).status_code == 403
+
+
+class TestForgotPassword:
+    def test_same_answer_for_known_and_unknown_email(self):
+        answers = [requests.post(f"{BASE_URL}/api/auth/forgot-password", json={"email": e})
+                   for e in ("admin@demo.it", f"nessuno-{RUN_ID}@example.com")]
+        assert [a.status_code for a in answers] == [200, 200]
+        assert answers[0].content == answers[1].content
+
+    def test_unknown_token_is_rejected(self):
+        resp = requests.post(f"{BASE_URL}/api/auth/reset-password",
+                             json={"token": "x" * 43, "new_password": "NuovaPass22"})
+        assert resp.status_code == 400

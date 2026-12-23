@@ -23,6 +23,10 @@ const api = {
         throw new Error('Non autenticato');
       }
 
+      if (response.status === 429) {
+        throw new Error('Troppi tentativi. Attendi un minuto e riprova.');
+      }
+
       if (!response.ok) {
         const error = await response.json().catch(() => ({ detail: 'Errore del server' }));
         throw new Error(error.detail || 'Errore del server');

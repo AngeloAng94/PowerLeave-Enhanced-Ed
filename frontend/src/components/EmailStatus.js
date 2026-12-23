@@ -4,6 +4,7 @@ import api from '../lib/api';
 
 const KINDS = {
   invite: 'Invito',
+  password_reset: 'Reset password',
   new_request: 'Nuova richiesta (agli admin)',
   approved: 'Richiesta approvata',
   rejected: 'Richiesta rifiutata',
