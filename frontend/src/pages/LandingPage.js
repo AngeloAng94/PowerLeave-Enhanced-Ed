@@ -41,9 +41,9 @@ const FEATURES = [
 ];
 
 const AI = [
-  { icon: I.spark, title: 'AI Insights', desc: 'Sulla dashboard amministratore: giorni con troppe assenze insieme, presenze della settimana, dipendenti con poche ferie residue.', needsKey: false },
-  { icon: I.tag, title: 'Suggerimento tipo di assenza', desc: 'Nel modulo di richiesta propone il tipo di assenza più adatto in base alle note scritte.', needsKey: true },
-  { icon: I.doc, title: 'Report mensile', desc: 'Nelle statistiche: un riepilogo in linguaggio naturale delle assenze del mese.', needsKey: true },
+  { icon: I.spark, title: 'Insight del team', desc: 'Sulla dashboard amministratore: giorni con troppe assenze insieme, presenze della settimana, dipendenti con poche ferie residue.', usesAI: false },
+  { icon: I.tag, title: 'Suggerimento tipo di assenza', desc: 'Nel modulo di richiesta propone il tipo di assenza a partire dalle parole scritte nelle note, che non vengono inviate a servizi IA.', usesAI: false },
+  { icon: I.doc, title: 'Riepilogo mensile', desc: "Nelle statistiche, quando premi Genera: l'IA scrive un breve testo su ferie e permessi del mese partendo solo dai totali.", usesAI: true },
 ];
 
 const AUDIENCE = [
@@ -55,7 +55,7 @@ const AUDIENCE = [
 const FAQ = [
   { q: 'PowerLeave è già utilizzabile?', a: "Sì. L'applicazione è attiva: registri la tua azienda, diventi amministratore e puoi invitare il team subito." },
   { q: 'Quanto costa?', a: 'PowerLeave è in fase beta aperta: registrandoti accedi gratuitamente a tutte le funzionalità.' },
-  { q: "Come funzionano le funzioni di intelligenza artificiale?", a: "Sono in beta. Suggerimento del tipo di assenza e report mensile si attivano solo se è configurata una chiave per un modello linguistico (LLM); senza chiave restano spente e il resto di PowerLeave funziona normalmente. AI Insights usa solo i dati di calendario e saldi." },
+  { q: "Come viene usata l'intelligenza artificiale?", a: "Solo per scrivere il riepilogo mensile, su richiesta e se l'amministratore l'ha attivata per la propria azienda. Al modello vanno i totali di ferie e permessi, mai nomi, note, malattia o maternità. Insight del team e suggerimento del tipo di assenza sono calcolati da PowerLeave senza IA." },
   { q: 'Posso esportare i dati?', a: 'Sì: le richieste e le statistiche si esportano in CSV.' },
   { q: 'Funziona da smartphone?', a: "Sì, l'interfaccia è responsive e si usa dal browser di computer, tablet e smartphone." },
 ];
@@ -217,7 +217,7 @@ export default function LandingPage() {
             <div className="pl-section-head">
               <div className="pl-kicker" style={{ color: '#C4B5FD' }}>Assistente AI · Beta</div>
               <h2 id="ai-t" className="pl-h2">Un assistente silenzioso, solo dove aiuta</h2>
-              <p className="pl-sub">Nessuna chat da imparare: tre funzioni integrate nelle schermate che usi già.</p>
+              <p className="pl-sub">Nessuna chat da imparare: tre funzioni integrate nelle schermate che usi già. Solo una usa l'IA.</p>
             </div>
             <div className="pl-grid pl-grid-3">
               {AI.map((f) => (
@@ -226,17 +226,15 @@ export default function LandingPage() {
                   <h3>{f.title}<span className="pl-beta">BETA</span></h3>
                   <p>{f.desc}</p>
                   <p className="pl-tag" style={{ marginTop: 14 }}>
-                    {f.needsKey ? 'Richiede chiave LLM' : 'Calcolato dai dati, senza chiave LLM'}
+                    {f.usesAI ? "Usa l'IA, se l'azienda la attiva" : 'Calcolato da PowerLeave, senza IA'}
                   </p>
                 </article>
               ))}
             </div>
             <p className="pl-note">
-              Le funzioni AI sono in beta. Suggerimento del tipo di assenza e report mensile
-              richiedono una chiave per un modello linguistico (LLM) configurata
-              dall'amministratore del servizio: senza chiave restano spente e il resto di
-              PowerLeave funziona normalmente. AI Insights è calcolato dai dati di calendario e
-              saldi e funziona anche senza chiave.
+              Le funzioni sono in beta. Il riepilogo mensile funziona solo se il servizio ha un
+              provider IA configurato e l'amministratore dell'azienda lo attiva. Tutto il resto di
+              PowerLeave funziona anche senza IA.
             </p>
           </div>
         </section>

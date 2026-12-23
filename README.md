@@ -12,7 +12,7 @@
 
 ## Descrizione
 
-PowerLeave è un sistema completo per la gestione delle ferie, permessi e assenze aziendali. Offre una dashboard intuitiva, approvazioni rapide, analytics avanzate con grafici interattivi, AI-powered suggestions e supporto multi-tenant per organizzazioni di qualsiasi dimensione.
+PowerLeave è un sistema completo per la gestione delle ferie, permessi e assenze aziendali. Offre una dashboard intuitiva, approvazioni rapide, analytics avanzate con grafici interattivi, riepilogo mensile scritto dall'IA (facoltativo) e supporto multi-tenant per organizzazioni di qualsiasi dimensione.
 
 ---
 
@@ -24,7 +24,7 @@ PowerLeave è un sistema completo per la gestione delle ferie, permessi e assenz
 | Database | MongoDB | 6.0 |
 | Frontend | React | 18.x |
 | Grafici | Recharts | 2.x |
-| AI | litellm + GPT-4o-mini | - |
+| IA | OpenAI oppure OpenRouter, da configurazione | - |
 | Autenticazione | JWT (HttpOnly Cookie) | - |
 | Styling | Tailwind CSS | 3.x |
 | CI/CD | GitHub Actions | ✅ |
@@ -42,9 +42,9 @@ PowerLeave è un sistema completo per la gestione delle ferie, permessi e assenz
 - **Bacheca Annunci**: Comunicazioni interne per il team
 - **Analytics**: Dashboard con grafici Recharts interattivi
 - **Export CSV**: Esportazione report richieste e statistiche
-- **AI Suggestions**: Suggerimento automatico tipo assenza basato sulle note (GPT-4o-mini)
-- **AI Insights**: Analisi team, conflitti, capacità settimanale
-- **AI Monthly Report**: Riepilogo narrativo mensile generato da AI
+- **Suggerimento tipo di assenza**: dalle parole delle note, con regole locali (senza IA)
+- **Insight del team**: conflitti, capacità settimanale, ferie in esaurimento (senza IA)
+- **Riepilogo mensile IA**: su richiesta, se attivato dall'azienda
 - **Multi-tenant**: Supporto per più organizzazioni
 - **Dark/Light Mode**: Tema personalizzabile
 
@@ -70,7 +70,9 @@ powerleave/
 │   ├── models.py          # Modelli Pydantic
 │   ├── auth.py            # Autenticazione JWT
 │   ├── database.py        # Connessione MongoDB
-│   ├── ai_service.py      # AI features (litellm)
+│   ├── ai_provider.py     # Chiamata a OpenAI o OpenRouter
+│   ├── ai_governance.py   # Attivazione, tetto mensile, registro IA
+│   ├── ai_service.py      # Insight, suggerimenti e numeri del riepilogo
 │   ├── email_service.py   # Email SendGrid (opzionale)
 │   ├── seed.py            # Dati demo
 │   ├── routes/            # API endpoints
@@ -232,28 +234,47 @@ la imposta da solo).
 
 ---
 
-## Configurazione AI (Opzionale)
+## Configurazione IA (opzionale)
 
-PowerLeave include funzionalità AI opzionali powered by GPT-4o-mini:
+L'IA fa **una cosa sola**: scrive il riepilogo mensile in Statistiche, quando un
+amministratore preme **Genera**. Suggerimento del tipo di assenza e insight del
+team sono regole e calcoli di PowerLeave: non usano l'IA e non inviano nulla.
 
-| Feature | Descrizione |
-|---------|-------------|
-| **Suggest Leave Type** | Suggerisce il tipo di assenza basato sulle note |
-| **Team Insights** | Analisi conflitti, capacità, dipendenti a rischio |
-| **Monthly Report** | Riepilogo narrativo mensile generato da AI |
+| Variabile | A cosa serve |
+|-----------|--------------|
+| `AI_PROVIDER` | `openai` (default) oppure `openrouter` |
+| `AI_MODEL` | facoltativa. Default: `gpt-4o-mini` con OpenAI, `anthropic/claude-haiku-5.5` con OpenRouter |
+| `OPENAI_API_KEY` | la chiave, se il provider e' `openai` |
+| `OPENROUTER_API_KEY` | la chiave, se il provider e' `openrouter` |
+| `OPENROUTER_PROVIDERS` | facoltativa: soli fornitori ammessi, separati da virgola (es. `amazon-bedrock,google-vertex`) |
+| `OPENROUTER_BASE_URL` | facoltativa: indirizzo alternativo, es. quello europeo dei piani OpenRouter che lo prevedono |
+| `AI_MONTHLY_CALLS_PER_ORG` | generazioni al mese per ogni azienda (default 100, `0` = IA ferma per tutti) |
 
-### Configurazione
+**Attivazione.** Oltre alla chiave serve il consenso esplicito di ogni azienda:
+**Impostazioni -> IA -> Attiva**. Finche' un amministratore non lo fa, non parte
+nessuna chiamata. La stessa scheda mostra provider, modello, uso del mese,
+ultimo uso e registro; mai le chiavi.
 
-```bash
-# backend/.env oppure variabili d'ambiente del servizio
-OPENAI_API_KEY=<la tua chiave OpenAI>
-```
+**Dati inviati.** Solo totali calcolati dal codice (richieste, giorni, percentuale
+di ferie usate). Mai nomi, note o nome dell'azienda. Malattia, maternita' e tipi
+personalizzati sono esclusi anche dai totali. Se il testo contiene una cifra
+diversa da quelle calcolate viene scartato e l'errore e' visibile.
 
-Suggerimento del tipo di assenza e report mensile usano la chiave; Team
-Insights e' calcolato dai dati di calendario e saldi e funziona anche senza.
+**Registro** (`ai_audit`): chi, quando, azienda, provider, modello, tipo, esito,
+token e costo stimato. Non contiene i testi e non viene cancellato in automatico.
+Il costo e' quello comunicato da OpenRouter; con OpenAI e' stimato dal listino di
+`gpt-4o-mini`, per gli altri modelli risulta "non disponibile".
 
-**Senza chiave AI:**
-Le funzionalità AI vengono disabilitate silenziosamente. Il resto dell'applicazione funziona normalmente.
+**OpenRouter.** Ogni richiesta impone `zdr: true` e `data_collection: "deny"`:
+se nessun fornitore rispetta i requisiti la chiamata fallisce, senza ripieghi.
+Prima di usarlo con dati reali, nell'account OpenRouter
+([Privacy](https://openrouter.ai/settings/privacy)):
+
+1. imporre Zero Data Retention per i modelli usati e scegliere **ZDR only**
+   invece di **Allow Safety Retention**;
+2. limitare i fornitori ammessi a quelli approvati (allowlist);
+3. verificare che la registrazione di prompt e risposte sia spenta;
+4. mettere un limite di spesa sulla chiave.
 
 ---
 
@@ -571,7 +592,7 @@ Il risultato e' il valore di `SECRET_KEY`. Salvalo nel password manager.
 | `CORS_ORIGINS` | `https://powerleave-web.onrender.com` |
 | `SEED_DEMO_USERS` | `false` |
 | `DEMO_PASSWORD` | lascia vuoto (serve solo con `SEED_DEMO_USERS=true`) |
-| `OPENAI_API_KEY` | facoltativa: la tua chiave OpenAI per le funzioni AI |
+| `OPENAI_API_KEY` | facoltativa: chiave OpenAI per il riepilogo mensile (altre variabili in "Configurazione IA") |
 | `SENDGRID_API_KEY` | facoltativa: chiave SendGrid (vedi "Email") |
 | `EMAIL_FROM` | facoltativa: mittente verificato su SendGrid (vedi "Email") |
 | `REDIS_URL` | facoltativa: lascia vuoto (vedi "Rate limit sul login") |
@@ -660,14 +681,14 @@ La documentazione OpenAPI è disponibile su:
 - **Swagger UI**: `http://localhost:8001/docs`
 - **ReDoc**: `http://localhost:8001/redoc`
 
-### Endpoint AI
+### Endpoint IA
 
 | Endpoint | Metodo | Descrizione |
 |----------|--------|-------------|
-| `/api/ai/status` | GET | Verifica se AI è abilitato |
-| `/api/ai/suggest-leave-type` | POST | Suggerisce tipo assenza |
+| `/api/ai/settings` | GET, PUT | Stato, uso, registro e attivazione per azienda (admin) |
+| `/api/ai/suggest-leave-type` | POST | Suggerisce tipo assenza (regole locali) |
 | `/api/ai/team-insights` | GET | Insights team (admin) |
-| `/api/ai/monthly-report/{year}/{month}` | GET | Report mensile AI (admin) |
+| `/api/ai/monthly-report/{year}/{month}` | POST | Genera il riepilogo del mese (admin) |
 
 ---
 

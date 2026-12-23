@@ -97,16 +97,14 @@ def test_insights_see_requests_beyond_the_first_thousand(db):  # noqa: F811
 
 def test_monthly_report_counts_every_request(db, monkeypatch):  # noqa: F811
     add(db, 620)
-    db.stats = base.Collection()
     seen = []
 
-    async def fake_report(_year, _month, _stats, requests, _org):
-        seen.append(len(requests))
-        return "ok"
-    monkeypatch.setattr(base.ai_routes, "is_ai_enabled", lambda: True)
-    monkeypatch.setattr(base.ai_routes, "generate_monthly_report", fake_report)
-    assert client().get(f"/api/ai/monthly-report/{YEAR}/6").status_code == 200
-    assert seen == [620]
+    async def fake_generate(_user, _kind, _system, prompt, _is_valid):
+        seen.append(prompt)
+        return base.ai_routes.ai_provider.Completion("ok", "finto")
+    monkeypatch.setattr(base.ai_routes.ai_governance, "generate", fake_generate)
+    resp = client().post(f"/api/ai/monthly-report/{YEAR}/6")
+    assert resp.json()["numbers"]["richieste"] == 620 and "620" in seen[0]
 
 
 def test_calendar_shows_every_absence_of_the_month(db, monkeypatch):  # noqa: F811

@@ -178,6 +178,12 @@ Si corregge il saldo dell'anno in corso. Se il tipo prevede il riporto, la corre
 
 Ogni correzione resta nel **Registro correzioni**, con autore, data, motivo e saldo prima e dopo. Non si può modificare né cancellare: per rimediare a un errore fai una correzione contraria. Il dipendente vede nella sua dashboard i giorni corretti, ma non il motivo.
 
+### Riepilogo IA del mese
+
+Facoltativo e **spento finché non lo attivi** in **Impostazioni → IA** (serve che il servizio abbia un provider IA configurato). In Statistiche premi **Genera**: ottieni un breve testo oppure un errore che dice cosa è successo.
+
+All'IA vengono inviati solo i totali di ferie e permessi: mai nomi, note, malattia o maternità. Nella stessa scheda trovi quante generazioni restano nel mese e il registro di chi le ha usate.
+
 ### Export CSV
 
 Per esportare i dati:
