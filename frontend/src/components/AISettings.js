@@ -59,7 +59,7 @@ export default function AISettings() {
     ['Provider', data.provider],
     ['Modello', data.model || 'non definito'],
     ['Generazioni di questo mese', `${data.calls_this_month} su ${data.monthly_limit}`],
-    ['Ultimo uso', data.last_used_at ? formatDate(data.last_used_at) : 'mai'],
+    ['Ultimo uso', data.last_used_at ? formatDate(data.last_used_at) : 'nessuno negli ultimi 12 mesi'],
   ];
 
   return (
@@ -104,6 +104,7 @@ export default function AISettings() {
       {data.recent.length > 0 && (
         <>
           <h4 style={{ fontSize: '14px', fontWeight: 600, margin: '22px 0 8px', color: 'var(--foreground)' }}>Registro</h4>
+          <p style={{ ...muted, fontSize: '12px', marginBottom: '8px' }}>Le ultime 20 voci. Ogni voce viene cancellata automaticamente dopo 12 mesi.</p>
           {data.recent.map((e, i) => {
             const [text, tone] = OUTCOMES[e.outcome] || [e.outcome, 'var(--foreground)'];
             return (

@@ -3,6 +3,7 @@
 Test unitari: route e servizi veri, provider simulato (nessuna chiamata reale) e database finto.
 """
 
+import asyncio
 import json
 import logging
 from datetime import datetime, timezone
@@ -296,6 +297,27 @@ def test_audit_records_who_what_and_cost_but_no_text(ai, db):  # noqa: F811
         "input_tokens": 210, "output_tokens": 90, "cost_usd": 0.000066}
     assert entry["created_at"].tzinfo and TEXT not in str(db.ai_audit.docs)
     assert db.ai_audit.docs[0]["outcome"] == "on"  # anche l'attivazione ha un responsabile
+
+
+def test_audit_entries_expire_after_twelve_months(ai, db, monkeypatch):  # noqa: F811
+    """La cancellazione la fa MongoDB: serve l'indice a scadenza su un campo che sia una vera data."""
+    indexes = []
+
+    class Recorder:
+        def __getattr__(self, collection):
+            async def create_index(keys, **options):
+                indexes.append((collection, keys, options.get("expireAfterSeconds")))
+            return SimpleNamespace(create_index=create_index)
+    monkeypatch.setattr(base.database, "db", Recorder())
+    asyncio.run(base.database.create_indexes())
+    assert [(k, ttl) for c, k, ttl in indexes if c == "ai_audit" and ttl] == [("created_at", 365 * 24 * 3600)]
+
+    monkeypatch.setattr(base.database, "db", db)
+    ai.use()
+    turn_on()
+    client().post(REPORT)
+    assert len(db.ai_audit.docs) == 2
+    assert all(isinstance(e["created_at"], datetime) for e in db.ai_audit.docs)
 
 
 def test_cost_is_estimated_only_when_price_is_known(ai, db):  # noqa: F811

@@ -182,7 +182,7 @@ Ogni correzione resta nel **Registro correzioni**, con autore, data, motivo e sa
 
 Facoltativo e **spento finché non lo attivi** in **Impostazioni → IA** (serve che il servizio abbia un provider IA configurato). In Statistiche premi **Genera**: ottieni un breve testo oppure un errore che dice cosa è successo.
 
-All'IA vengono inviati solo i totali di ferie e permessi: mai nomi, note, malattia o maternità. Nella stessa scheda trovi quante generazioni restano nel mese e il registro di chi le ha usate.
+All'IA vengono inviati solo i totali di ferie e permessi: mai nomi, note, malattia o maternità. Nella stessa scheda trovi quante generazioni restano nel mese e il registro di chi le ha usate, conservato per 12 mesi.
 
 ### Export CSV
 
