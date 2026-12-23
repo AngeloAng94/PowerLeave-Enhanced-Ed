@@ -5,6 +5,7 @@ import {
   PieChart, Pie, Cell, Legend,
   LineChart, Line, Area, AreaChart
 } from 'recharts';
+import { AdjustBalanceModal, AdjustmentLog, formatDays } from '../components/BalanceAdjustments';
 
 // Lazy load AI Monthly Report
 const AIMonthlyReport = lazy(() => import('../components/AIMonthlyReport'));
@@ -14,24 +15,27 @@ export default function StatsPage() {
   const [requests, setRequests] = useState([]);
   const [balances, setBalances] = useState([]);
   const [leaveTypes, setLeaveTypes] = useState([]);
+  const [adjustments, setAdjustments] = useState([]);
+  const [adjusting, setAdjusting] = useState(null); // dipendente di cui si corregge il saldo
 
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const [s, r, b, t] = await Promise.all([
-          api.get('/api/stats'),
-          api.get('/api/leave-requests'),
-          api.get('/api/leave-balances'),
-          api.get('/api/leave-types'),
-        ]);
-        setStats(s);
-        setRequests(r);
-        setBalances(b);
-        setLeaveTypes(t);
-      } catch (err) { console.error(err); }
-    };
-    load();
-  }, []);
+  const load = async () => {
+    try {
+      const [s, r, b, t, a] = await Promise.all([
+        api.get('/api/stats'),
+        api.get('/api/leave-requests'),
+        api.get('/api/leave-balances'),
+        api.get('/api/leave-types'),
+        api.get('/api/balance-adjustments'),
+      ]);
+      setStats(s);
+      setRequests(r);
+      setBalances(b);
+      setLeaveTypes(t);
+      setAdjustments(a);
+    } catch (err) { console.error(err); }
+  };
+
+  useEffect(() => { load(); }, []);
 
   // Export CSV
   const exportCSV = () => {
@@ -252,6 +256,7 @@ export default function StatsPage() {
                 {leaveTypes.map(t => (
                   <th key={t.id} style={{ textAlign: 'center', padding: '8px 12px', borderBottom: '2px solid var(--border)', color: t.color, fontWeight: 600 }}>{t.name}</th>
                 ))}
+                <th style={{ borderBottom: '2px solid var(--border)' }} aria-label="Azioni" />
               </tr>
             </thead>
             <tbody>
@@ -263,17 +268,35 @@ export default function StatsPage() {
                     if (!bal) return <td key={t.id} style={{ textAlign: 'center', padding: '8px 12px', borderBottom: '1px solid var(--border)', color: 'var(--muted-foreground)' }}>—</td>;
                     return (
                       <td key={t.id} style={{ textAlign: 'center', padding: '8px 12px', borderBottom: '1px solid var(--border)', color: 'var(--foreground)' }}>
-                        {bal.total_days - bal.used_days}/{bal.total_days}
+                        {formatDays(bal.remaining_days)}/{formatDays(bal.total_days)}
                         {bal.carried_days > 0 && <div style={{ fontSize: '11px', color: 'var(--muted-foreground)' }}>{bal.carried_days} dal {bal.year - 1}</div>}
+                        {!!bal.adjusted_days && <div data-testid="adjusted-days" style={{ fontSize: '11px', color: 'var(--muted-foreground)' }}>{formatDays(bal.adjusted_days, true)} corretti</div>}
                       </td>
                     );
                   })}
+                  <td style={{ textAlign: 'right', padding: '8px 12px', borderBottom: '1px solid var(--border)' }}>
+                    <button data-testid={`adjust-${ub.types[0].user_id}`} onClick={() => setAdjusting(ub)} style={{
+                      padding: '4px 10px', borderRadius: '6px', border: '1px solid var(--border)',
+                      background: 'transparent', color: 'var(--foreground)', cursor: 'pointer', fontSize: '12px',
+                    }}>Correggi</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </div>
+
+      <AdjustmentLog entries={adjustments} />
+
+      {adjusting && (
+        <AdjustBalanceModal
+          name={adjusting.name}
+          balances={adjusting.types}
+          onClose={() => setAdjusting(null)}
+          onSaved={() => { setAdjusting(null); load(); }}
+        />
+      )}
     </div>
   );
 }

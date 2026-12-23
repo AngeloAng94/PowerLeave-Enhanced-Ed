@@ -36,6 +36,7 @@ PowerLeave è un sistema completo per la gestione delle ferie, permessi e assenz
 - **Richieste Ferie**: Creazione e gestione richieste con validazione date
 - **Approvazioni**: Workflow di approvazione/rifiuto per manager
 - **Saldi Ferie**: Tracking automatico dei giorni disponibili/usati
+- **Correzione Saldi**: Modifica manuale con motivo obbligatorio e registro non modificabile
 - **Calendario**: Visualizzazione mensile delle assenze del team
 - **Chiusure Aziendali**: Gestione festività e chiusure con sistema deroghe
 - **Bacheca Annunci**: Comunicazioni interne per il team

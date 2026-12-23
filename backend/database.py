@@ -22,6 +22,8 @@ async def create_indexes():
         partialFilterExpression={"org_id": {"$type": "string"}},
     )
     await db.leave_balances.create_index([("org_id", 1), ("year", 1)])
+    await db.balance_adjustments.create_index([("user_id", 1), ("year", 1)])
+    await db.balance_adjustments.create_index([("org_id", 1), ("created_at", -1)])
     await db.announcements.create_index("org_id")
     await db.closure_exceptions.create_index("org_id")
     await db.email_log.create_index([("org_id", 1), ("created_at", -1)])
@@ -70,15 +72,23 @@ def balance_id(user_id: str, leave_type_id: str, year: int) -> str:
 
 
 async def _fill_balances(org_id: str, user_ids: list, year: int) -> None:
-    """Crea i saldi mancanti dell'anno e allinea i giorni riportati da quello prima.
+    """Crea i saldi mancanti dell'anno e allinea riporto e correzioni manuali.
 
     Il riporto viene ricalcolato a ogni lettura invece che una volta sola: cosi'
     segue anche cio' che cambia dopo Capodanno (una richiesta di dicembre rifiutata
-    a gennaio, l'impostazione modificata). Sicura in parallelo.
+    a gennaio, l'impostazione modificata). Le correzioni sono sempre la somma del
+    registro, quindi un saldo non puo' cambiare senza che resti scritto chi e perche'.
+    Sicura in parallelo.
     """
     types = {t["id"]: t for t in await get_org_leave_types(org_id)}
-    current, left_over = {}, {}
-    async for b in db.leave_balances.find({"user_id": {"$in": user_ids}, "year": {"$in": [year - 1, year]}}):
+    current, left_over, adjusted = {}, {}, {}
+    years = {"user_id": {"$in": user_ids}, "year": {"$in": [year - 1, year]}}
+    balances = await db.leave_balances.find(years).to_list(None)
+    # Il registro si legge dopo i saldi: una correzione appena fatta non viene annullata
+    async for a in db.balance_adjustments.find(years):
+        key = (a["user_id"], a["leave_type_id"], a["year"])
+        adjusted[key] = adjusted.get(key, 0) + a["days"]
+    for b in balances:
         key = (b["user_id"], b["leave_type_id"])
         if "org_id" not in b:
             # Creato in passato da un'approvazione senza saldo: aveva solo i giorni usati
@@ -89,21 +99,25 @@ async def _fill_balances(org_id: str, user_ids: list, year: int) -> None:
             current[key] = b
         else:
             # Si riportano i giorni avanzati, mai un eventuale debito
-            left_over[key] = max(0, b["total_days"] + b.get("carried_days", 0) - b.get("used_days", 0))
+            available = b["total_days"] + b.get("carried_days", 0) + adjusted.get((*key, year - 1), 0)
+            left_over[key] = max(0, available - b.get("used_days", 0))
 
     missing = []
     for user_id in user_ids:
         for type_id, leave_type in types.items():
             key = (user_id, type_id)
-            carried = left_over.get(key, 0) if leave_type["carry_over"] else 0
+            extra = {
+                "carried_days": left_over.get(key, 0) if leave_type["carry_over"] else 0,
+                "adjusted_days": adjusted.get((*key, year), 0),
+            }
             if key not in current:
                 missing.append({
                     "_id": balance_id(user_id, type_id, year), "user_id": user_id, "org_id": org_id,
                     "leave_type_id": type_id, "year": year, "total_days": leave_type["days_per_year"],
-                    "carried_days": carried, "used_days": 0,
+                    "used_days": 0, **extra,
                 })
-            elif current[key].get("carried_days", 0) != carried:
-                await db.leave_balances.update_one({"_id": current[key]["_id"]}, {"$set": {"carried_days": carried}})
+            elif any(current[key].get(k, 0) != v for k, v in extra.items()):
+                await db.leave_balances.update_one({"_id": current[key]["_id"]}, {"$set": extra})
     if not missing:
         return
     try:
@@ -115,10 +129,11 @@ async def _fill_balances(org_id: str, user_ids: list, year: int) -> None:
 
 
 def include_carried_days(balances: list) -> list:
-    """total_days diventa il totale disponibile: giorni dell'anno piu' riportati."""
+    """total_days diventa il totale disponibile: giorni dell'anno, riportati e correzioni manuali."""
     for b in balances:
         b["carried_days"] = b.get("carried_days", 0)
-        b["total_days"] += b["carried_days"]
+        b["adjusted_days"] = b.get("adjusted_days", 0)
+        b["total_days"] += b["carried_days"] + b["adjusted_days"]
     return balances
 
 

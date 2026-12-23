@@ -90,13 +90,41 @@ class LeaveBalanceResponse(BaseModel):
     org_id: str
     leave_type_id: str
     year: int
-    total_days: float  # compresi i riportati
+    total_days: float  # compresi riportati e correzioni
     carried_days: float = 0
+    adjusted_days: float = 0
     used_days: float = 0
     user_name: Optional[str] = ""
     leave_type_name: Optional[str] = ""
     leave_type_color: Optional[str] = "#666"
     remaining_days: Optional[float] = 0
+
+
+class BalanceAdjustmentCreate(BaseModel):
+    user_id: str
+    leave_type_id: str
+    year: int
+    days: float  # positivi: giorni aggiunti; negativi: giorni tolti
+    reason: str = ""
+
+
+class BalanceAdjustment(BaseModel):
+    """Voce del registro delle correzioni manuali. I nomi sono quelli di quel momento."""
+    id: str
+    seq: int
+    org_id: str
+    user_id: str
+    user_name: str
+    leave_type_id: str
+    leave_type_name: str
+    year: int
+    days: float
+    remaining_before: float
+    remaining_after: float
+    reason: str
+    admin_id: str
+    admin_name: str
+    created_at: dt
 
 
 class CompanyClosure(BaseModel):

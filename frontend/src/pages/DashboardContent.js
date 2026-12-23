@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import MiniCalendar from '../components/MiniCalendar';
 import { Icons } from '../components/Icons';
 import { EmailFailureAlert } from '../components/EmailStatus';
+import { formatDays } from '../components/BalanceAdjustments';
 import AIInsightsWidget from '../components/AIInsightsWidget';
 
 export default function DashboardContent({ stats, pendingRequests = [], leaveTypes = [], balances = [], allRequests = [], team = [], user, onReview, onCreateRequest, onRefresh }) {
@@ -174,7 +175,7 @@ export default function DashboardContent({ stats, pendingRequests = [], leaveTyp
               <div key={i} style={{ marginBottom: '10px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
                   <span style={{ color: 'var(--foreground)' }}>{b.leave_type_name || b.leave_type_id}</span>
-                  <span style={{ color: 'var(--muted-foreground)' }}>{b.total_days - b.used_days}/{b.total_days}</span>
+                  <span style={{ color: 'var(--muted-foreground)' }}>{formatDays(b.total_days - b.used_days)}/{formatDays(b.total_days)}</span>
                 </div>
                 <div style={{ height: '6px', borderRadius: '3px', background: 'var(--muted)' }}>
                   <div style={{
@@ -187,6 +188,11 @@ export default function DashboardContent({ stats, pendingRequests = [], leaveTyp
                 {b.carried_days > 0 && (
                   <div data-testid="carried-days" style={{ fontSize: '11px', color: 'var(--muted-foreground)', marginTop: '4px' }}>
                     di cui {b.carried_days} riportati dal {b.year - 1}
+                  </div>
+                )}
+                {!!b.adjusted_days && (
+                  <div style={{ fontSize: '11px', color: 'var(--muted-foreground)', marginTop: '4px' }}>
+                    {formatDays(b.adjusted_days, true)} per correzione dell'amministratore
                   </div>
                 )}
               </div>
